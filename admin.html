@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin · À Contre-Courant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/admin.css">
+<script src="js/effets.js"></script>
+</head>
+<body class="admin">
+
+<section class="connexion" id="login-screen">
+  <form id="login-form">
+    <div class="connexion-titre">
+      <h1>À Contre-Courant</h1>
+      <p>Espace admin</p>
+    </div>
+    <div class="field">
+      <label class="field-label" for="admin-password">Mot de passe</label>
+      <input class="input" type="password" id="admin-password" autocomplete="current-password" required>
+    </div>
+    <p id="login-error" class="error-message" role="alert" hidden></p>
+    <button type="submit" class="btn">Entrer</button>
+    <p class="field-help">Session valable 12 heures.</p>
+  </form>
+</section>
+
+<div class="coque" id="editor-screen" hidden>
+  <aside class="menu-admin" aria-label="Menu admin">
+    <span class="menu-marque">À Contre-Courant</span>
+    <nav>
+      <p class="menu-groupe">Résultats</p>
+      <button type="button" data-vue="resume">Résumé</button>
+      <button type="button" data-vue="avis">Une par une</button>
+      <button type="button" data-vue="recherche">Recherche</button>
+      <p class="menu-groupe">Édition</p>
+      <button type="button" data-vue="contenu">Contenu</button>
+      <button type="button" data-vue="questions">Questions</button>
+      <button type="button" data-vue="legales">Pages légales</button>
+      <button type="button" data-vue="pied">Pied de page</button>
+    </nav>
+    <div class="menu-bas">
+      <a href="/" target="_blank" rel="noopener">Voir le site</a>
+      <button type="button" id="logout-btn">Se déconnecter</button>
+    </div>
+  </aside>
+
+  <main class="admin-main">
+
+    <section class="vue" data-vue="resume" id="results-view-summary" hidden>
+      <h1>Résumé</h1>
+      <div id="results-summary-stats" class="summary-stats"></div>
+      <div id="results-summary-settings" class="results-controls"></div>
+      <div id="results-summary-questions"></div>
+    </section>
+
+    <section class="vue" data-vue="avis" id="results-view-individual" hidden>
+      <h1>Une par une</h1>
+      <div class="admin-card">
+        <div class="detail-nav">
+          <button type="button" class="btn fin creux" id="results-detail-prev">‹ Précédente</button>
+          <select class="input" id="results-detail-select" aria-label="Choisir une réponse">
+            <option value="">Choisir une réponse…</option>
+          </select>
+          <button type="button" class="btn fin creux" id="results-detail-next">Suivante ›</button>
+        </div>
+        <p id="results-detail-position" class="field-help"></p>
+        <div id="results-detail-header" class="detail-header" hidden>
+          <h2 id="results-detail-title" class="detail-header-title"></h2>
+          <span id="results-detail-date" class="detail-header-date"></span>
+        </div>
+        <div id="results-detail-view"></div>
+      </div>
+    </section>
+
+    <section class="vue" data-vue="recherche" id="results-view-table" hidden>
+      <h1>Recherche</h1>
+      <div class="admin-card">
+        <div class="results-controls">
+          <div class="field">
+            <label class="field-label" for="results-filter-value">Chercher</label>
+            <input class="input" id="results-filter-value" type="search" placeholder="Dans toutes les réponses…">
+          </div>
+          <div class="field">
+            <label class="field-label" for="results-filter-question">Dans la question</label>
+            <select class="input" id="results-filter-question">
+              <option value="">Toutes les questions</option>
+            </select>
+          </div>
+          <button type="button" class="btn fin creux" id="results-filter-reset">Réinitialiser</button>
+        </div>
+        <div id="results-theme-chips" class="theme-chips"></div>
+        <p class="field-help"><span id="results-count"></span> Clique sur un en-tête pour trier, sur une ligne pour l’ouvrir.</p>
+        <div id="results-table-wrap"></div>
+      </div>
+    </section>
+
+    <section class="vue" data-vue="contenu" hidden>
+      <h1>Contenu</h1>
+      <div class="admin-card">
+        <div class="field">
+          <label class="field-label" for="c-logo">Logo</label>
+          <div class="logo-row">
+            <img id="c-logo-preview" class="logo-preview" alt="Logo actuel" hidden>
+            <input type="file" id="c-logo" accept="image/*">
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="c-title">Titre</label>
+          <input class="input" id="c-title" type="text">
+        </div>
+        <div class="field">
+          <label class="field-label" for="c-subtitle">Sous-titre</label>
+          <input class="input" id="c-subtitle" type="text">
+        </div>
+        <div class="field">
+          <label class="field-label" for="c-intro">Texte d’introduction</label>
+          <textarea class="input" id="c-intro"></textarea>
+        </div>
+        <div class="field">
+          <label class="field-label" for="c-submit-label">Bouton d’envoi</label>
+          <input class="input" id="c-submit-label" type="text" placeholder="Envoyer">
+        </div>
+        <div class="field">
+          <label class="field-label" for="c-success">Message après l’envoi</label>
+          <textarea class="input" id="c-success" placeholder="Merci pour ta participation…"></textarea>
+        </div>
+        <div class="field">
+          <label class="field-label" for="c-discord">Lien d’invitation Discord</label>
+          <input class="input" id="c-discord" type="url" placeholder="https://discord.gg/…">
+          <p class="field-help">Affiche « Rejoindre le Galion » après l’envoi. Laisse vide pour le cacher.</p>
+        </div>
+        <fieldset class="field">
+          <legend class="field-label">Couleurs</legend>
+          <div class="color-grid">
+            <label class="color-field"><input type="color" id="c-color-gold">Or</label>
+            <label class="color-field"><input type="color" id="c-color-blue-bg">Bleu du haut</label>
+            <label class="color-field"><input type="color" id="c-color-blue-deep">Bleu du fond</label>
+            <label class="color-field"><input type="color" id="c-color-blue-accent">Bleu vif</label>
+          </div>
+        </fieldset>
+        <div class="btn-row"><button type="button" id="save-content-btn" class="btn">Enregistrer</button></div>
+      </div>
+    </section>
+
+    <section class="vue" data-vue="questions" hidden>
+      <h1>Questions</h1>
+      <div id="questions-list"></div>
+      <div class="btn-row"><button type="button" id="add-question-btn" class="btn creux">Ajouter une question</button></div>
+    </section>
+
+    <section class="vue" data-vue="legales" hidden>
+      <h1>Pages légales</h1>
+      <p class="field-help">Une ligne qui commence par « # » devient un titre, « ## » un sous-titre. Une ligne vide sépare deux paragraphes.</p>
+      <div class="admin-card legal-edit">
+        <h2 class="legal-edit-title">Conditions générales d’utilisation</h2>
+        <div class="field">
+          <label class="field-label" for="legal-cgu-title">Titre affiché</label>
+          <input class="input" id="legal-cgu-title" type="text">
+        </div>
+        <div class="field">
+          <label class="field-label" for="legal-cgu-content">Texte</label>
+          <textarea class="input legal-textarea" id="legal-cgu-content"></textarea>
+        </div>
+        <div class="btn-row"><button type="button" class="btn fin" data-legal-save="cgu">Enregistrer</button></div>
+      </div>
+      <div class="admin-card legal-edit">
+        <h2 class="legal-edit-title">Politique de confidentialité</h2>
+        <div class="field">
+          <label class="field-label" for="legal-confidentialite-title">Titre affiché</label>
+          <input class="input" id="legal-confidentialite-title" type="text">
+        </div>
+        <div class="field">
+          <label class="field-label" for="legal-confidentialite-content">Texte</label>
+          <textarea class="input legal-textarea" id="legal-confidentialite-content"></textarea>
+        </div>
+        <div class="btn-row"><button type="button" class="btn fin" data-legal-save="confidentialite">Enregistrer</button></div>
+      </div>
+    </section>
+
+    <section class="vue" data-vue="pied" hidden>
+      <h1>Pied de page</h1>
+      <div class="admin-card">
+        <div class="field">
+          <label class="field-label" for="c-footer">Texte en bas de chaque page</label>
+          <textarea class="input" id="c-footer" placeholder="© 2026 À Contre-Courant"></textarea>
+        </div>
+        <div class="btn-row"><button type="button" class="btn" id="save-footer-btn">Enregistrer</button></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<p class="toast" id="save-feedback" role="status"></p>
+
+<template id="question-row-template">
+  <div class="question-row">
+    <div class="question-row-summary">
+      <span class="drag-order"></span>
+      <strong class="q-label-preview"></strong>
+      <span class="q-type-badge"></span>
+      <span class="q-active-badge"></span>
+      <div class="question-row-actions">
+        <button type="button" class="icon-btn move-up" aria-label="Monter">↑</button>
+        <button type="button" class="icon-btn move-down" aria-label="Descendre">↓</button>
+        <button type="button" class="icon-btn edit-toggle" aria-label="Modifier" aria-expanded="false">✎</button>
+        <button type="button" class="icon-btn delete-btn" aria-label="Supprimer">✕</button>
+      </div>
+    </div>
+    <div class="question-row-edit" hidden>
+      <div class="field">
+        <label class="field-label">Intitulé</label>
+        <input class="input q-label" type="text">
+      </div>
+      <div class="field">
+        <label class="field-label">Texte d’aide <span class="facultatif">facultatif</span></label>
+        <textarea class="input q-help" rows="2"></textarea>
+      </div>
+      <div class="field">
+        <label class="field-label">Type</label>
+        <select class="input q-type">
+          <option value="short_text">Texte court</option>
+          <option value="long_text">Texte long</option>
+          <option value="email">E-mail</option>
+          <option value="select">Liste déroulante</option>
+          <option value="radio">Choix unique</option>
+          <option value="checkbox">Choix multiple</option>
+          <option value="file">Fichiers et liens</option>
+          <option value="consent">Case à cocher (accord)</option>
+        </select>
+      </div>
+      <div class="field q-options-field" hidden>
+        <label class="field-label">Options, une par ligne</label>
+        <textarea class="input q-options" placeholder="Option 1&#10;Option 2"></textarea>
+        <p class="field-help">Une option « Autre » ouvre un petit champ libre quand elle est choisie.</p>
+      </div>
+      <div class="checkbox-inline-field">
+        <label><input type="checkbox" class="q-required"> Obligatoire</label>
+        <label><input type="checkbox" class="q-active"> Visible sur le formulaire</label>
+      </div>
+      <div class="btn-row"><button type="button" class="btn fin save-question-btn">Enregistrer la question</button></div>
+    </div>
+  </div>
+</template>
+
+<script src="js/fond.js" defer></script>
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

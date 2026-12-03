@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>À Contre-Courant</title>
+<meta name="description" content="Tu as un avis qui va à contre-courant sur une licence, un film, un jeu ? Envoie-le anonymement à Lanfey.">
+<meta name="theme-color" content="#1d55c4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/effets.js"></script>
+</head>
+<body>
+
+<a class="skip" href="#avis">Aller au formulaire</a>
+
+<div class="page">
+  <header class="entete" id="entete">
+    <img class="logo" id="logo" alt="" hidden>
+    <h1 id="titre">À Contre-Courant</h1>
+    <span class="filet" aria-hidden="true"></span>
+    <p class="sous-titre" id="sous-titre" hidden></p>
+    <p class="intro" id="intro" hidden></p>
+  </header>
+
+  <main>
+    <p class="chargement" id="chargement">On remonte les questions des profondeurs…</p>
+    <form class="avis" id="avis" novalidate hidden></form>
+
+    <section class="envoye" id="envoye" aria-labelledby="envoye-titre" hidden>
+      <div class="env" id="env" aria-hidden="true">
+        <span class="env-ombre"></span>
+        <span class="env-dos"></span>
+        <span class="env-carte"><span class="env-mini">À Contre-Courant</span><span class="env-titre" id="env-titre"></span></span>
+        <span class="env-face"></span>
+        <span class="env-rabat"></span>
+        <span class="env-cachet"></span>
+      </div>
+      <h2 id="envoye-titre" tabindex="-1">Ton avis est à la mer&nbsp;!</h2>
+      <span class="filet" aria-hidden="true"></span>
+      <p class="envoye-texte" id="envoye-texte"></p>
+      <div class="envoye-actions">
+        <a class="btn" id="rejoindre" target="_blank" rel="noopener" hidden>Rejoindre le Galion</a>
+        <button class="btn creux" type="button" id="encore">Envoyer un autre avis</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer class="pied">
+  <p class="pied-texte" id="pied-texte" hidden></p>
+  <nav aria-label="Pages du site">
+    <a href="/cgu">CGU</a>
+    <a href="/confidentialite">Confidentialité</a>
+    <button type="button" id="effets">Réduire les effets</button>
+  </nav>
+</footer>
+
+<button class="suite" type="button" id="suite" aria-label="Aller à la prochaine question obligatoire"><b id="suite-reste"></b></button>
+
+<script src="js/config.js"></script>
+<script src="js/fond.js" defer></script>
+<script src="js/pied.js" defer></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

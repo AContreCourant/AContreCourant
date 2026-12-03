@@ -1,0 +1,433 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { applyColorMap } from './apply-colors.js';
+import { reveal, entree, reduced, doux } from './mouvement.js';
+
+const ENVOI = '/api/submit';
+const BROUILLON = 'acc-brouillon';
+const OUT = 'cubic-bezier(.16, 1, .3, 1)';
+
+const { url, anonKey } = window.SUPABASE_CONFIG;
+const supabase = createClient(url, anonKey);
+const $ = (s, el = document) => el.querySelector(s);
+const el = (tag, props = {}, ...enfants) => { const n = Object.assign(document.createElement(tag), props); n.append(...enfants); return n; };
+
+const form = $('#avis'), entete = $('#entete'), envoye = $('#envoye'), suite = $('#suite');
+const CROIX = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const FLECHE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+
+let questions = [], texte = {};
+const pieces = new Map();
+const estAutre = (o) => (o?.label || '').trim().toLowerCase() === 'autre';
+const CHOIX = ['select', 'radio', 'checkbox'];
+
+
+const contenu = (rows) => {
+  const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  applyColorMap(map);
+  if (map.title) { document.title = map.title; $('#titre').textContent = map.title; }
+  for (const [id, cle] of [['sous-titre', 'subtitle'], ['intro', 'intro'], ['pied-texte', 'footer_text']]) {
+    if (map[cle]) { $('#' + id).textContent = map[cle]; $('#' + id).hidden = false; }
+  }
+  if (map.logo_url) { const logo = $('#logo'); logo.src = map.logo_url; logo.alt = map.title || 'À Contre-Courant'; logo.hidden = false; }
+  texte = {
+    envoyer: map.submit_label || 'Envoyer',
+    merci: map.success_message || 'Merci pour ta participation. Lanfey lira ton avis, et s’il est sélectionné, il pourra être repris anonymement dans À Contre-Courant.',
+    discord: /^https:\/\//.test(map.discord_url || '') ? map.discord_url : '',
+  };
+};
+
+
+const aide = (q) => q.help_text ? el('p', { className: 'question-aide', id: `aide-${q.id}`, textContent: q.help_text }) : null;
+const decrit = (champ, q) => { if (q.help_text) champ.setAttribute('aria-describedby', `aide-${q.id}`); return champ; };
+
+const saisie = (q) => {
+  const id = `q-${q.id}`;
+  if (q.type === 'long_text') return decrit(el('textarea', { className: 'saisie', id, name: q.id, rows: 5 }), q);
+  if (q.type === 'email') return decrit(el('input', { className: 'saisie', id, name: q.id, type: 'email', autocomplete: 'email', inputMode: 'email', placeholder: 'nom@exemple.com' }), q);
+  if (q.type === 'select') {
+    const s = decrit(el('select', { className: 'saisie', id, name: q.id }, el('option', { value: '', textContent: 'Choisis…' })), q);
+    (q.options || []).forEach((o) => s.append(el('option', { value: o.value, textContent: o.label })));
+    return [s, autre(q, () => s.value === (q.options || []).find(estAutre)?.value, s)];
+  }
+  if (q.type === 'radio' || q.type === 'checkbox') {
+    const liste = el('div', { className: 'choix' });
+    (q.options || []).forEach((o) => liste.append(el('label', { className: 'pilule' },
+      el('input', { type: q.type, name: q.type === 'radio' ? q.id : `${q.id}[]`, value: o.value }), el('span', { textContent: o.label }))));
+    const oA = (q.options || []).find(estAutre);
+    return [liste, oA ? autre(q, () => !!liste.querySelector(`input[value="${CSS.escape(oA.value)}"]:checked`), liste) : null];
+  }
+  if (q.type === 'file') return depot(q);
+  return decrit(el('input', { className: 'saisie', id, name: q.id, type: 'text', autocomplete: 'off' }), q);
+};
+
+// option « Autre » : un petit champ libre apparaît quand elle est choisie
+const autre = (q, choisie, source) => {
+  if (!(q.options || []).some(estAutre)) return null;
+  const champ = el('input', { className: 'saisie autre', id: `q-${q.id}-autre`, type: 'text', placeholder: 'Précise…', hidden: true });
+  champ.setAttribute('aria-label', `${q.label} : précise`);
+  source.addEventListener('change', () => {
+    const on = choisie(), etait = !champ.hidden;
+    champ.hidden = !on;
+    if (on && !etait) champ.focus();
+    if (!on) champ.value = '';
+  });
+  return champ;
+};
+
+const depot = (q) => {
+  const etat = { fichiers: [], liens: [] };
+  pieces.set(q.id, etat);
+  const input = el('input', { type: 'file', id: `q-${q.id}`, multiple: true, accept: 'image/*,video/*' });
+  decrit(input, q);
+  const zone = el('label', { className: 'depot-zone', htmlFor: input.id }, el('strong', { textContent: 'Glisse tes fichiers ici, ou clique pour choisir' }), el('span', { textContent: 'Images, captures, vidéos' }));
+  const liste = el('ul', { className: 'pieces' });
+  const lien = el('input', { className: 'saisie', type: 'url', inputMode: 'url', placeholder: '…ou colle un lien : TikTok, YouTube, X, article…' });
+  lien.setAttribute('aria-label', 'Lien à ajouter');
+  const ajouter = el('button', { type: 'button', className: 'btn fin creux', textContent: 'Ajouter' });
+  const boite = el('div', { className: 'depot' }, input, zone, liste, el('div', { className: 'lien' }, lien, ajouter));
+
+  const taille = (o) => (o < 1e6 ? `${Math.max(1, Math.round(o / 1e3))} Ko` : `${(o / 1e6).toFixed(1).replace('.', ',')} Mo`);
+  const afficher = () => {
+    liste.replaceChildren(...[...etat.fichiers.map((f, i) => ['f', i, f.name, taille(f.size)]), ...etat.liens.map((l, i) => ['l', i, l, 'lien'])].map(([t, i, nom, info]) => {
+      const retirer = el('button', { type: 'button', className: 'retirer', innerHTML: CROIX });
+      retirer.setAttribute('aria-label', `Retirer ${nom}`);
+      retirer.addEventListener('click', () => { (t === 'f' ? etat.fichiers : etat.liens).splice(i, 1); afficher(); changement(); (liste.querySelector('.retirer') || input).focus(); });
+      return el('li', {}, el('span', { className: 'nom', textContent: nom }), el('small', { textContent: info }), retirer);
+    }));
+  };
+  const prendre = (files) => { etat.fichiers.push(...[...files].filter((f) => !etat.fichiers.some((g) => g.name === f.name && g.size === f.size))); afficher(); changement(); };
+  input.addEventListener('change', () => { prendre(input.files); input.value = ''; });
+  const poser = () => {
+    let v = lien.value.trim();
+    if (!v) return;
+    if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+    etat.liens.push(v); lien.value = ''; afficher(); changement();
+  };
+  ajouter.addEventListener('click', poser);
+  lien.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); poser(); } });
+  ['dragenter', 'dragover'].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); boite.classList.add('survol'); }));
+  ['dragleave', 'drop'].forEach((t) => zone.addEventListener(t, () => boite.classList.remove('survol')));
+  zone.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer?.files.length) prendre(e.dataTransfer.files); });
+  etat.vider = () => { etat.fichiers = []; etat.liens = []; afficher(); };
+  return boite;
+};
+
+const marque = (q, titre) => {
+  if (q.required) titre.append(el('span', { className: 'requis', textContent: '*', ariaHidden: 'true' }), el('span', { className: 'sr', textContent: ' (obligatoire)' }));
+  else titre.append(el('span', { className: 'facultatif', textContent: 'facultatif' }));
+  return titre;
+};
+
+const question = (q, n) => {
+  const groupe = q.type === 'radio' || q.type === 'checkbox';
+  const titre = el(groupe ? 'legend' : 'label', { className: 'question-titre' }, el('span', { className: 'num', textContent: `${n}.` }), q.label);
+  if (!groupe) titre.htmlFor = `q-${q.id}`;
+  const boite = el(groupe ? 'fieldset' : 'div', { className: 'question' }, marque(q, titre));
+  if (groupe && q.help_text) boite.setAttribute('aria-describedby', `aide-${q.id}`);
+  boite.dataset.id = q.id;
+  const a = aide(q);
+  if (a) boite.append(a);
+  boite.append(...[saisie(q)].flat().filter(Boolean));
+  return boite;
+};
+
+const accords = (liste) => {
+  const boite = el('section', { className: 'question accords' }, el('h2', { textContent: 'Avant d’envoyer' }));
+  liste.forEach((q) => {
+    const case_ = el('input', { type: 'checkbox', id: `q-${q.id}`, name: q.id });
+    if (q.help_text) case_.setAttribute('aria-describedby', `aide-${q.id}`);
+    const bloc = el('div', { className: 'accord' }, ...[aide(q), marque(q, el('label', { htmlFor: case_.id }, case_, el('span', { textContent: q.label })))].filter(Boolean));
+    bloc.dataset.id = q.id;
+    boite.append(bloc);
+  });
+  return boite;
+};
+
+const construire = () => {
+  form.replaceChildren();
+  let n = 0;
+  questions.filter((q) => q.type !== 'consent').forEach((q) => form.append(question(q, ++n)));
+  const c = questions.filter((q) => q.type === 'consent');
+  if (c.length) form.append(accords(c));
+
+  const bouton = el('button', { type: 'submit', className: 'btn' }, el('span', { className: 'on', textContent: texte.envoyer }), el('span', { textContent: 'Envoi en cours…' }));
+  const effacer = el('button', { type: 'button', textContent: 'Tout effacer' });
+  const note = el('p', { className: 'brouillon', id: 'brouillon', hidden: true }, el('span', { textContent: 'Tes réponses sont gardées sur cet appareil tant que tu n’as pas envoyé.' }), effacer);
+  let sur = 0;
+  effacer.addEventListener('click', () => {
+    if (!sur) { effacer.textContent = 'Sûr ? Clique encore'; sur = setTimeout(() => { effacer.textContent = 'Tout effacer'; sur = 0; }, 3000); return; }
+    clearTimeout(sur); sur = 0; effacer.textContent = 'Tout effacer';
+    vider(); form.querySelector('.saisie, input')?.focus();
+  });
+  form.append(el('div', { className: 'envoi' }, bouton, el('p', { className: 'etat', id: 'etat', role: 'alert' }),
+    questions.some((q) => q.required) ? el('p', { className: 'mention', textContent: '* obligatoire' }) : '', note));
+};
+
+
+// brouillon : tout sauf les fichiers, gardé localement jusqu'à l'envoi
+const lireValeurs = () => {
+  const v = {};
+  for (const q of questions) {
+    if (q.type === 'file') continue;
+    if (q.type === 'consent') v[q.id] = form.elements[q.id]?.checked || false;
+    else if (q.type === 'checkbox') v[q.id] = [...form.querySelectorAll(`input[name="${CSS.escape(q.id)}[]"]:checked`)].map((c) => c.value);
+    else if (q.type === 'radio') v[q.id] = form.querySelector(`input[name="${CSS.escape(q.id)}"]:checked`)?.value || '';
+    else v[q.id] = form.elements[q.id]?.value || '';
+    const a = $(`#q-${CSS.escape(q.id)}-autre`);
+    if (a?.value) v[q.id + ':autre'] = a.value;
+  }
+  return v;
+};
+let attente = 0;
+const sauver = () => {
+  clearTimeout(attente);
+  attente = setTimeout(() => {
+    const v = lireValeurs();
+    const plein = Object.values(v).some((x) => (Array.isArray(x) ? x.length : x));
+    try { if (plein) localStorage.setItem(BROUILLON, JSON.stringify(v)); else localStorage.removeItem(BROUILLON); } catch (e) {}
+    $('#brouillon').hidden = !plein;
+  }, 400);
+};
+const reprendre = () => {
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(BROUILLON) || 'null'); } catch (e) {}
+  if (!v) return;
+  for (const q of questions) {
+    const x = v[q.id];
+    if (x === undefined || q.type === 'file') continue;
+    if (q.type === 'consent') { if (form.elements[q.id]) form.elements[q.id].checked = !!x; }
+    else if (q.type === 'checkbox' || q.type === 'radio') {
+      const n = q.type === 'radio' ? q.id : `${q.id}[]`;
+      form.querySelectorAll(`input[name="${CSS.escape(n)}"]`).forEach((c) => { c.checked = [].concat(x).includes(c.value); });
+    } else if (form.elements[q.id]) form.elements[q.id].value = x;
+    const a = $(`#q-${CSS.escape(q.id)}-autre`);
+    if (a && v[q.id + ':autre']) { a.value = v[q.id + ':autre']; a.hidden = false; }
+  }
+  $('#brouillon').hidden = false;
+};
+const vider = () => {
+  form.reset();
+  form.querySelectorAll('.autre').forEach((a) => { a.hidden = true; });
+  pieces.forEach((p) => p.vider());
+  form.querySelectorAll('.question.erreur, .accord.erreur').forEach(effacerErreur);
+  try { localStorage.removeItem(BROUILLON); } catch (e) {}
+  $('#brouillon').hidden = true;
+  progression();
+};
+
+
+const repondu = (q) => {
+  if (q.type === 'consent') return !!form.elements[q.id]?.checked;
+  if (q.type === 'file') { const p = pieces.get(q.id); return !!(p.fichiers.length || p.liens.length); }
+  if (q.type === 'checkbox') return !!form.querySelector(`input[name="${CSS.escape(q.id)}[]"]:checked`);
+  if (q.type === 'radio') return !!form.querySelector(`input[name="${CSS.escape(q.id)}"]:checked`);
+  return !!form.elements[q.id]?.value.trim();
+};
+const boiteDe = (q) => form.querySelector(`[data-id="${CSS.escape(q.id)}"]`);
+
+const effacerErreur = (boite) => { boite.classList.remove('erreur'); boite.querySelector('.question-erreur')?.remove(); boite.querySelectorAll('[aria-invalid]').forEach((c) => c.removeAttribute('aria-invalid')); };
+const signaler = (q, message) => {
+  const boite = boiteDe(q);
+  effacerErreur(boite);
+  boite.classList.add('erreur');
+  const msg = el('p', { className: 'question-erreur', id: `err-${q.id}`, textContent: message });
+  boite.append(msg);
+  const champ = boite.querySelector('.saisie, input');
+  champ?.setAttribute('aria-invalid', 'true');
+  return boite;
+};
+const verifier = () => {
+  let premier = null;
+  for (const q of questions) {
+    const boite = boiteDe(q);
+    effacerErreur(boite);
+    let m = '';
+    if (q.required && !repondu(q)) {
+      m = q.type === 'consent' ? 'Il faut cocher cette case pour envoyer.'
+        : q.type === 'file' ? 'Ajoute au moins un fichier ou un lien.'
+        : CHOIX.includes(q.type) ? 'Choisis au moins une réponse.' : 'Il manque ta réponse ici.';
+    } else if (q.type === 'email' && form.elements[q.id]?.value && !form.elements[q.id].checkValidity()) {
+      m = 'Cette adresse ne ressemble pas à un e-mail.';
+    }
+    if (m) { signaler(q, m); premier ||= boite; }
+  }
+  if (premier) {
+    premier.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' });
+    (premier.querySelector('.saisie:not([hidden]), input:not([type="file"])') || premier.querySelector('input'))?.focus({ preventScroll: true });
+  }
+  return !premier;
+};
+
+
+const requises = () => questions.filter((q) => q.required);
+const progression = () => {
+  const r = requises();
+  if (!r.length) { suite.hidden = true; return; }
+  const faites = r.filter(repondu).length, reste = r.length - faites;
+  suite.style.setProperty('--p', (faites / r.length).toFixed(3));
+  const chiffre = $('#suite-reste');
+  if (reste) { chiffre.textContent = reste; suite.setAttribute('aria-label', `Encore ${reste} question${reste > 1 ? 's' : ''} obligatoire${reste > 1 ? 's' : ''} : y aller`); }
+  else { chiffre.innerHTML = FLECHE; suite.setAttribute('aria-label', 'Tout est rempli : aller au bouton d’envoi'); }
+  suite.title = suite.getAttribute('aria-label');
+};
+const montrerSuite = () => suite.classList.toggle('visible', !form.hidden && entete.getBoundingClientRect().bottom < 0);
+suite.addEventListener('click', () => {
+  const q = requises().find((x) => !repondu(x));
+  const cible = q ? boiteDe(q) : form.querySelector('.envoi');
+  cible.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' });
+  (q ? cible.querySelector('.saisie, input:not([type="file"]), input') : cible.querySelector('button'))?.focus({ preventScroll: true });
+});
+let rafSuite = 0;
+addEventListener('scroll', () => { if (!rafSuite) rafSuite = requestAnimationFrame(() => { rafSuite = 0; montrerSuite(); }); }, { passive: true });
+
+const changement = (e) => {
+  const boite = e?.target?.closest?.('.question.erreur, .accord.erreur');
+  if (boite) effacerErreur(boite);
+  progression(); sauver();
+};
+
+
+const valeurAutre = (q, v) => {
+  const oA = (q.options || []).find(estAutre), libre = $(`#q-${CSS.escape(q.id)}-autre`)?.value.trim();
+  if (!oA || !libre) return v;
+  return Array.isArray(v) ? v.map((x) => (x === oA.value ? libre : x)) : v === oA.value ? libre : v;
+};
+const televerser = async (file) => {
+  const nom = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+  const { error } = await supabase.storage.from('attachments').upload(nom, file);
+  if (error) throw error;
+  return supabase.storage.from('attachments').getPublicUrl(nom).data.publicUrl;
+};
+const reponses = async () => {
+  const r = {};
+  for (const q of questions) {
+    if (q.type === 'consent') r[q.id] = !!form.elements[q.id]?.checked;
+    else if (q.type === 'checkbox') r[q.id] = valeurAutre(q, [...form.querySelectorAll(`input[name="${CSS.escape(q.id)}[]"]:checked`)].map((c) => c.value));
+    else if (q.type === 'radio') r[q.id] = valeurAutre(q, form.querySelector(`input[name="${CSS.escape(q.id)}"]:checked`)?.value || '');
+    else if (q.type === 'select') r[q.id] = valeurAutre(q, form.elements[q.id]?.value || '');
+    else if (q.type === 'file') {
+      const p = pieces.get(q.id), urls = [];
+      for (const f of p.fichiers) urls.push(await televerser(f));
+      r[q.id] = urls.length || p.liens.length ? [...urls, ...p.liens] : null;
+    } else r[q.id] = form.elements[q.id]?.value || '';
+  }
+  return r;
+};
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const etat = $('#etat'), bouton = form.querySelector('button[type="submit"]');
+  etat.textContent = '';
+  if (!verifier()) return;
+  const b = bouton.getBoundingClientRect();
+  window.accBulles?.(b.left + b.width / 2, b.top + b.height / 2, { n: 22, force: 1.2 });
+  bouton.disabled = true;
+  bouton.querySelectorAll('span').forEach((s, k) => s.classList.toggle('on', k === 1));
+  try {
+    const answers = await reponses();
+    const res = await fetch(ENVOI, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers }) });
+    if (!res.ok) throw new Error(res.status);
+    const titreQ = questions.find((q) => q.is_email_title) || questions.find((q) => q.type === 'short_text');
+    try { localStorage.removeItem(BROUILLON); } catch (err) {}
+    await partir(titreQ ? String(answers[titreQ.id] || '') : '');
+  } catch (err) {
+    etat.textContent = 'L’envoi n’a pas abouti. Vérifie ta connexion et réessaie : tes réponses sont toujours là.';
+  }
+  bouton.disabled = false;
+  bouton.querySelectorAll('span').forEach((s, k) => s.classList.toggle('on', k === 0));
+});
+form.addEventListener('input', changement);
+form.addEventListener('change', changement);
+
+
+// l'avis glisse dans l'enveloppe, le cachet tombe, et elle prend le large
+const env = $('#env');
+const fermerEnveloppe = () => {
+  env.classList.remove('ouverte', 'au-large');
+  if (reduced()) return Promise.resolve();
+  if (doux()) return env.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 }).finished;
+  const a = (cible, kf, o) => cible.animate(kf, { fill: 'backwards', ...o }).finished;
+  const q = (s) => env.querySelector(s);
+  return Promise.all([
+    a(env, [{ opacity: 0, transform: 'translateY(30px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: OUT }),
+    a(q('.env-carte'), [{ transform: 'translateY(-62%)' }, { transform: 'translateY(-62%)', offset: .35 }, { transform: 'none' }], { duration: 1100, delay: 200, easing: 'cubic-bezier(.5, 0, .3, 1)' }),
+    a(q('.env-rabat'), [
+      { transform: 'perspective(900px) rotateX(180deg)', zIndex: 0 },
+      { transform: 'perspective(900px) rotateX(90deg)', zIndex: 0, offset: .5 },
+      { transform: 'perspective(900px) rotateX(90deg)', zIndex: 3, offset: .501 },
+      { transform: 'perspective(900px) rotateX(0deg)', zIndex: 3 },
+    ], { duration: 600, delay: 1250, easing: 'cubic-bezier(.45, 0, .25, 1)' }),
+    a(q('.env-cachet'), [
+      { scale: 2.4, opacity: 0, filter: 'blur(3px)' },
+      { scale: .86, opacity: 1, filter: 'blur(0)', offset: .55 },
+      { scale: 1.04, offset: .78 },
+      { scale: 1, opacity: 1, filter: 'blur(0)' },
+    ], { duration: 750, delay: 1800, easing: 'cubic-bezier(.3, 0, .2, 1)' }),
+  ]);
+};
+
+const partir = async (titre) => {
+  $('#env-titre').textContent = titre || 'Ton avis';
+  $('#envoye-texte').textContent = texte.merci;
+  const rejoindre = $('#rejoindre');
+  rejoindre.hidden = !texte.discord;
+  if (texte.discord) rejoindre.href = texte.discord;
+  if (!reduced()) await Promise.all([form, entete].map((x) => x.animate([{ opacity: 1 }, { opacity: 0, translate: '0 -12px' }], { duration: 350, easing: 'ease-in', fill: 'forwards' }).finished));
+  form.hidden = true; entete.hidden = true; suite.classList.remove('visible');
+  form.getAnimations().concat(entete.getAnimations()).forEach((x) => x.cancel());
+  envoye.hidden = false;
+  scrollTo({ top: 0, behavior: 'instant' });
+  const fini = fermerEnveloppe();
+  entree(envoye, doux() ? 0 : 2300);
+  $('#envoye-titre').focus({ preventScroll: true });
+  await fini;
+  env.classList.add('au-large');
+  const r = env.getBoundingClientRect();
+  if (!doux()) window.accBulles?.(r.left + r.width / 2, r.bottom, { n: 14, force: .8 });
+};
+
+$('#encore').addEventListener('click', () => {
+  vider();
+  envoye.hidden = true; entete.hidden = false; form.hidden = false;
+  env.classList.add('ouverte');
+  scrollTo({ top: 0, behavior: 'instant' });
+  entree(entete);
+  reveal(form, '.question, .envoi');
+  form.querySelector('.saisie, input')?.focus({ preventScroll: true });
+});
+
+
+// petit secret : tape « sirène » n'importe où
+let tape = '';
+const sansAccents = (s) => s.normalize('NFD').replace(/\p{M}/gu, '');
+console.log('%cUne voix chante sous la surface…', 'font: italic 600 15px Georgia, serif; color: #fabb00');
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  tape = (tape + sansAccents(e.key.toLowerCase())).slice(-6);
+  if (tape !== 'sirene') return;
+  tape = '';
+  for (let i = 0; i < 7; i++) setTimeout(() => window.accBulles?.(innerWidth * (.08 + i * .14), innerHeight + 10, { n: 10, force: 2.4 }), i * 120);
+});
+
+
+const demarrer = async () => {
+  env.classList.add('ouverte');
+  entree(entete);
+  const [{ data: rows }, { data: qs, error }] = await Promise.all([
+    supabase.from('site_content').select('key,value'),
+    supabase.from('questions').select('*').eq('active', true).order('position', { ascending: true }),
+  ]);
+  contenu(rows || []);
+  $('#chargement').hidden = true;
+  if (error) { $('#chargement').textContent = 'Le formulaire ne répond pas pour l’instant. Réessaie dans quelques minutes.'; $('#chargement').hidden = false; return; }
+  questions = qs || [];
+  if (!questions.length) { form.replaceWith(el('p', { className: 'vide', textContent: 'Pas de questions pour le moment : reviens un peu plus tard.' })); suite.hidden = true; return; }
+  construire();
+  reprendre();
+  form.hidden = false;
+  progression();
+  montrerSuite();
+  reveal(form, '.question, .envoi');
+};
+demarrer();

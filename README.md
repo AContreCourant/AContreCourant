@@ -1,0 +1,60 @@
+# À Contre-Courant
+
+Le formulaire où l'on envoie, anonymement, un avis qui va à contre-courant. Textes, questions, couleurs et pages légales se changent depuis `/admin`, sans toucher au code. Le site tourne sur Vercel, les avis et les pièces jointes vivent dans Supabase.
+
+## Les fichiers
+
+```
+index.html          le formulaire
+admin.html          /admin, protégé par mot de passe
+cgu.html            /cgu
+confidentialite.html /confidentialite
+
+css/style.css       tout le site public, et la base de l'admin
+css/admin.css       la mise en page de l'admin
+
+js/effets.js        réglage des animations (tous, doux, aucun), chargé dans le <head>
+js/fond.js          les rayons et les bulles du fond, et les gerbes de bulles
+js/pied.js          le bouton « Réduire les effets » et la mesure de fluidité
+js/mouvement.js     apparition au scroll et entrée des titres
+js/main.js          construit le formulaire, garde le brouillon, envoie l'avis
+js/legal.js         affiche une page légale
+js/admin.js         l'admin
+js/apply-colors.js  applique les couleurs choisies dans l'admin
+js/config.js        URL et clé publique Supabase
+
+api/submit.js       enregistre un avis et prévient par e-mail
+api/login.js        vérifie le mot de passe de l'admin, rend un jeton valable 12 h
+api/admin.js        tout ce que fait l'admin (questions, contenu, logo, pages légales, avis)
+api/keepalive.js    réveil quotidien de Supabase, lancé par Vercel
+api/_lib/           le code partagé (les fichiers en _ ne deviennent pas des routes)
+
+vercel.json         adresses propres, tâche quotidienne
+supabase/           migrations à lancer une fois dans le SQL Editor
+```
+
+## Variables d'environnement (Vercel)
+
+| Variable | À quoi elle sert |
+| --- | --- |
+| `SUPABASE_URL` | adresse du projet Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | clé service_role, secrète, jamais dans le code |
+| `ADMIN_PASSWORD` | mot de passe de /admin |
+| `SESSION_SECRET` | longue chaîne au hasard qui signe les sessions |
+| `CRON_SECRET` | longue chaîne au hasard, protège le réveil quotidien |
+| `RESEND_API_KEY`, `NOTIFY_EMAIL` | facultatives : un e-mail à chaque avis |
+
+## Côté visiteur
+
+- Les réponses sont gardées sur l'appareil tant que l'avis n'est pas envoyé (pas les fichiers).
+- L'anneau en bas à droite montre ce qui reste à remplir et emmène à la prochaine question obligatoire.
+- Après l'envoi, l'avis part dans une enveloppe. « Rejoindre le Galion » n'apparaît que si un lien Discord est rempli dans l'admin.
+- Les animations suivent `prefers-reduced-motion`, se calment toutes seules si l'appareil rame, et le pied de page permet de les couper.
+
+## Côté admin
+
+Le menu de gauche mène au résumé, aux avis un par un (flèches du clavier pour passer de l'un à l'autre), à la recherche, puis à l'édition du contenu, des questions, des pages légales et du pied de page.
+
+Une option nommée « Autre » dans une question à choix ouvre un champ libre ; ce qui y est tapé remplace « Autre » dans la réponse. Dans le résumé, on choisit quelle question sert de titre et de thématique : c'est ce qui donne l'objet des e-mails.
+
+Sans domaine vérifié chez Resend, les e-mails ne partent que vers l'adresse du compte Resend : `NOTIFY_EMAIL` doit être celle-là.

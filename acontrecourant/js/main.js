@@ -44,7 +44,8 @@ const decrit = (champ, q) => { if (q.help_text) champ.setAttribute('aria-describ
 const saisie = (q) => {
   const id = `q-${q.id}`;
   if (q.type === 'long_text') return decrit(el('textarea', { className: 'saisie', id, name: q.id, rows: 5 }), q);
-  if (q.type === 'email') return decrit(el('input', { className: 'saisie', id, name: q.id, type: 'email', autocomplete: 'email', inputMode: 'email', placeholder: 'nom@exemple.com' }), q);
+  // le navigateur accepte « nom@exemple » sans extension : on exige un point après l'arobase
+  if (q.type === 'email') return decrit(el('input', { className: 'saisie', id, name: q.id, type: 'email', autocomplete: 'email', inputMode: 'email', placeholder: 'nom@exemple.com', pattern: '[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}' }), q);
   if (q.type === 'select') {
     const s = decrit(el('select', { className: 'saisie', id, name: q.id }, el('option', { value: '', textContent: 'Choisis…' })), q);
     (q.options || []).forEach((o) => s.append(el('option', { value: o.value, textContent: o.label })));

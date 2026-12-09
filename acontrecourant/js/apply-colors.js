@@ -1,9 +1,7 @@
 // clés de site_content modifiables dans l'admin → variables CSS
 export const COLOR_KEYS = {
-  color_gold: '--or',
-  color_blue_accent: '--bleu-vif',
-  color_blue_bg: '--bleu',
-  color_blue_deep: '--abysse',
+  color_gold: '--brand',
+  color_blue_bg: '--gray-from',
 };
 
 export function applyColorMap(map) {

@@ -1,9 +1,10 @@
 (() => {
   'use strict';
   const root = document.documentElement;
-  const btn = document.getElementById('effets');
-  const libelle = () => { if (btn) btn.textContent = accCalme() ? 'Remettre les effets' : 'Réduire les effets'; };
-  btn?.addEventListener('click', () => accEffets(accCalme() ? 'full' : 'reduced'));
+  // réglage Tous / Doux / Aucun du pied de page : c'est aussi la pause du fond animé
+  const choix = [...document.querySelectorAll('[data-effets]')];
+  const libelle = () => choix.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.effets === root.dataset.motion)));
+  choix.forEach((b) => b.addEventListener('click', () => accEffets(b.dataset.effets)));
   addEventListener('acc:effets', libelle);
   libelle();
 

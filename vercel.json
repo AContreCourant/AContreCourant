@@ -1,11 +1,11 @@
 {
   "cleanUrls": true,
+  "trailingSlash": false,
   "redirects": [
-    { "source": "/conditions-generales-utilisation", "destination": "/cgu", "permanent": true },
-    { "source": "/politique-de-confidentialite", "destination": "/confidentialite", "permanent": true }
+    { "source": "/", "destination": "/acontrecourant", "permanent": false }
   ],
   "headers": [
-    { "source": "/admin", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
+    { "source": "/acontrecourant/admin", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
   ],
   "crons": [{ "path": "/api/keepalive", "schedule": "0 6 * * *" }]
 }

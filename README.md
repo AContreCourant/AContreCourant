@@ -1,27 +1,29 @@
 # À Contre-Courant
 
-Le formulaire où l'on envoie, anonymement, un avis qui va à contre-courant. Textes, questions, couleurs et pages légales se changent depuis `/admin`, sans toucher au code. Le site tourne sur Vercel, les avis et les pièces jointes vivent dans Supabase.
+Le formulaire où l'on envoie, anonymement, un avis qui va à contre-courant. Textes, questions, couleurs et pages légales se changent depuis `/acontrecourant/admin`, sans toucher au code. Le site tourne sur Vercel, les avis et les pièces jointes vivent dans Supabase.
 
 ## Les fichiers
 
 ```
-index.html          le formulaire
-admin.html          /admin, protégé par mot de passe
-cgu.html            /cgu
-confidentialite.html /confidentialite
+acontrecourant/                le site, servi sous /acontrecourant (la racine y redirige)
+  index.html                   le formulaire
+  admin.html                   /acontrecourant/admin, protégé par mot de passe
+  cgu.html                     /acontrecourant/cgu
+  confidentialite.html         /acontrecourant/confidentialite
 
-css/style.css       tout le site public, et la base de l'admin
-css/admin.css       la mise en page de l'admin
+  css/base-ui.css              la base du guide de style (couleurs, espaces, mouvement)
+  css/acc.css                  le site public, posé sur base-ui.css
+  css/acc-admin.css            la mise en page de l'admin
 
-js/effets.js        réglage des animations (tous, doux, aucun), chargé dans le <head>
-js/fond.js          les rayons et les bulles du fond, et les gerbes de bulles
-js/pied.js          le bouton « Réduire les effets » et la mesure de fluidité
-js/mouvement.js     apparition au scroll et entrée des titres
-js/main.js          construit le formulaire, garde le brouillon, envoie l'avis
-js/legal.js         affiche une page légale
-js/admin.js         l'admin
-js/apply-colors.js  applique les couleurs choisies dans l'admin
-js/config.js        URL et clé publique Supabase
+  js/effets.js                 réglage des animations (tous, doux, aucun), chargé dans le <head>
+  js/fond.js                   les rayons et les bulles du fond, et les gerbes de bulles
+  js/pied.js                   le réglage Tous / Doux / Aucun du pied de page et la mesure de fluidité
+  js/mouvement.js              entrée des titres
+  js/main.js                   construit le formulaire, garde le brouillon, envoie l'avis
+  js/legal.js                  affiche une page légale
+  js/admin.js                  l'admin
+  js/apply-colors.js           applique les deux couleurs choisies dans l'admin
+  js/config.js                 URL et clé publique Supabase
 
 api/submit.js       enregistre un avis et prévient par e-mail
 api/login.js        vérifie le mot de passe de l'admin, rend un jeton valable 12 h
@@ -29,7 +31,7 @@ api/admin.js        tout ce que fait l'admin (questions, contenu, logo, pages l�
 api/keepalive.js    réveil quotidien de Supabase, lancé par Vercel
 api/_lib/           le code partagé (les fichiers en _ ne deviennent pas des routes)
 
-vercel.json         adresses propres, tâche quotidienne
+vercel.json         adresses propres, redirection vers /acontrecourant, tâche quotidienne
 supabase/           migrations à lancer une fois dans le SQL Editor
 ```
 

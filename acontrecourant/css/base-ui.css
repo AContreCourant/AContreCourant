@@ -1,0 +1,429 @@
+/* base-ui.css — socle commun des apps du DrömNAS.
+   Couleurs à la Radix, surfaces et rayons d'Ariakit, typo et espaces fluides d'Utopia,
+   mise en page d'Every Layout, mouvement de Carbon et du Carnet d'effets.
+   Garde-fous de Modern Web Guidance (Chrome) : thème système, contraste élevé, mouvement réduit.
+   Navigateurs récents requis (oklch(from ...), light-dark(), @property). */
+
+/* ---------- Palette ---------- */
+
+:root {
+  /* Sans data-theme, l'app suit le système. Chaque couleur porte ses deux valeurs : light-dark(clair, sombre) */
+  color-scheme: light dark;
+
+  /* Les deux seuls réglages de couleur d'une app : la couleur de marque et la teinte des gris */
+  --brand: oklch(0.55 0.19 262);
+  --gray-tint: 1; /* 0 = gris pur, 1 = gris teinté de la marque */
+
+  /* Couleurs sémantiques (step 9 de leur échelle) */
+  --danger: oklch(0.58 0.21 25);
+  --warning: oklch(0.8 0.16 75);
+  --success: oklch(0.62 0.15 150);
+
+  /* 12 crans par échelle, chacun a un rôle :
+     1-2 fonds · 3-5 composants (repos, survol, appui) · 6-8 bordures
+     9-10 couleur pleine (repos, survol) · 11-12 texte (secondaire, principal) */
+  --g: calc(var(--gray-tint) * 0.012);
+  --gray-1: light-dark(oklch(from var(--brand) 0.991 calc(var(--g) * 0.15) h), oklch(from var(--brand) 0.179 calc(var(--g) * 0.3) h));
+  --gray-2: light-dark(oklch(from var(--brand) 0.983 calc(var(--g) * 0.25) h), oklch(from var(--brand) 0.213 calc(var(--g) * 0.35) h));
+  --gray-3: light-dark(oklch(from var(--brand) 0.956 calc(var(--g) * 0.35) h), oklch(from var(--brand) 0.252 calc(var(--g) * 0.5) h));
+  --gray-4: light-dark(oklch(from var(--brand) 0.932 calc(var(--g) * 0.45) h), oklch(from var(--brand) 0.283 calc(var(--g) * 0.6) h));
+  --gray-5: light-dark(oklch(from var(--brand) 0.910 calc(var(--g) * 0.6) h), oklch(from var(--brand) 0.312 calc(var(--g) * 0.65) h));
+  --gray-6: light-dark(oklch(from var(--brand) 0.887 calc(var(--g) * 0.8) h), oklch(from var(--brand) 0.347 calc(var(--g) * 0.8) h));
+  --gray-7: light-dark(oklch(from var(--brand) 0.853 calc(var(--g) * 0.9) h), oklch(from var(--brand) 0.399 calc(var(--g) * 1) h));
+  --gray-8: light-dark(oklch(from var(--brand) 0.794 calc(var(--g) * 1.2) h), oklch(from var(--brand) 0.489 calc(var(--g) * 1.3) h));
+  --gray-9: light-dark(oklch(from var(--brand) 0.645 calc(var(--g) * 1.3) h), oklch(from var(--brand) 0.537 calc(var(--g) * 1.25) h));
+  --gray-10: light-dark(oklch(from var(--brand) 0.611 calc(var(--g) * 1.25) h), oklch(from var(--brand) 0.583 calc(var(--g) * 1.25) h));
+  --gray-11: light-dark(oklch(from var(--brand) 0.502 calc(var(--g) * 1.15) h), oklch(from var(--brand) 0.769 calc(var(--g) * 0.8) h));
+  --gray-12: light-dark(oklch(from var(--brand) 0.241 calc(var(--g) * 0.8) h), oklch(from var(--brand) 0.949 calc(var(--g) * 0.25) h));
+
+  --accent-1: light-dark(oklch(from var(--brand) 0.994 calc(c * 0.02) h), oklch(from var(--brand) 0.190 calc(c * 0.13) h));
+  --accent-2: light-dark(oklch(from var(--brand) 0.982 calc(c * 0.05) h), oklch(from var(--brand) 0.211 calc(c * 0.16) h));
+  --accent-3: light-dark(oklch(from var(--brand) 0.960 calc(c * 0.11) h), oklch(from var(--brand) 0.271 calc(c * 0.34) h));
+  --accent-4: light-dark(oklch(from var(--brand) 0.936 calc(c * 0.2) h), oklch(from var(--brand) 0.319 calc(c * 0.5) h));
+  --accent-5: light-dark(oklch(from var(--brand) 0.904 calc(c * 0.28) h), oklch(from var(--brand) 0.362 calc(c * 0.55) h));
+  --accent-6: light-dark(oklch(from var(--brand) 0.861 calc(c * 0.38) h), oklch(from var(--brand) 0.410 calc(c * 0.59) h));
+  --accent-7: light-dark(oklch(from var(--brand) 0.807 calc(c * 0.5) h), oklch(from var(--brand) 0.465 calc(c * 0.63) h));
+  --accent-8: light-dark(oklch(from var(--brand) 0.730 calc(c * 0.68) h), oklch(from var(--brand) 0.530 calc(c * 0.73) h));
+  --accent-9: var(--brand);
+  --accent-10: light-dark(oklch(from var(--brand) calc(l - 0.03) c h), oklch(from var(--brand) calc(l + 0.04) c h));
+  --accent-11: light-dark(oklch(from var(--brand) 0.520 calc(c * 0.85) h), oklch(from var(--brand) 0.770 calc(c * 0.65) h));
+  --accent-12: light-dark(oklch(from var(--brand) 0.320 calc(c * 0.5) h), oklch(from var(--brand) 0.910 calc(c * 0.27) h));
+
+  /* Rôles des surfaces : le canvas est au cran 2, une carte est plus claire, un creux plus sombre */
+  --canvas: var(--gray-2);
+  --raised: light-dark(oklch(1 0 0), var(--gray-3));
+  --recessed: light-dark(var(--gray-3), var(--gray-1));
+}
+
+/* Le sombre n'est pas l'inverse du clair : chaque cran a sa propre valeur (second argument de light-dark).
+   Choix forcé par la personne : data-theme sur <html>, sinon c'est le système qui décide. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ---------- Typo et espaces fluides (360 px → 1240 px) ---------- */
+
+:root {
+  /* Texte : 16 px ×1.2 sur mobile → 18 px ×1.25 sur grand écran */
+  --step-n2: clamp(0.6944rem, 0.684rem + 0.0465vi, 0.72rem);
+  --step-n1: clamp(0.8333rem, 0.8061rem + 0.1212vi, 0.9rem);
+  --step-0: clamp(1rem, 0.9489rem + 0.2273vi, 1.125rem);
+  --step-1: clamp(1.2rem, 1.116rem + 0.375vi, 1.406rem);
+  --step-2: clamp(1.44rem, 1.31rem + 0.5778vi, 1.758rem);
+  --step-3: clamp(1.728rem, 1.536rem + 0.8532vi, 2.197rem);
+  --step-4: clamp(2.074rem, 1.798rem + 1.224vi, 2.747rem);
+  --step-5: clamp(2.488rem, 2.102rem + 1.718vi, 3.433rem);
+
+  /* Espaces : multiples du texte de base */
+  --space-3xs: clamp(0.25rem, 0.2372rem + 0.0568vi, 0.2812rem);
+  --space-2xs: clamp(0.5rem, 0.4744rem + 0.1136vi, 0.5625rem);
+  --space-xs: clamp(0.75rem, 0.7116rem + 0.1705vi, 0.8438rem);
+  --space-s: clamp(1rem, 0.9489rem + 0.2273vi, 1.125rem);
+  --space-m: clamp(1.5rem, 1.423rem + 0.3409vi, 1.688rem);
+  --space-l: clamp(2rem, 1.898rem + 0.4545vi, 2.25rem);
+  --space-xl: clamp(3rem, 2.847rem + 0.6818vi, 3.375rem);
+  --space-2xl: clamp(4rem, 3.795rem + 0.9091vi, 4.5rem);
+  --space-3xl: clamp(6rem, 5.693rem + 1.364vi, 6.75rem);
+
+  /* Paires : petites sur mobile, nettement plus grandes sur écran large */
+  --space-xs-s: clamp(0.75rem, 0.5966rem + 0.6818vi, 1.125rem);
+  --space-s-m: clamp(1rem, 0.7188rem + 1.25vi, 1.688rem);
+  --space-m-l: clamp(1.5rem, 1.193rem + 1.364vi, 2.25rem);
+  --space-l-xl: clamp(2rem, 1.438rem + 2.5vi, 3.375rem);
+  --space-xl-2xl: clamp(3rem, 2.386rem + 2.727vi, 4.5rem);
+  --space-s-l: clamp(1rem, 0.4886rem + 2.273vi, 2.25rem);
+
+  --measure: 65ch;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+body {
+  margin: 0;
+  font: 400 var(--step-0) / 1.55 var(--font);
+  -webkit-text-size-adjust: 100%;
+}
+h1, h2, h3, h4 { line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: var(--step-4); letter-spacing: -0.02em; font-weight: 650; }
+h2 { font-size: var(--step-2); letter-spacing: -0.01em; font-weight: 600; }
+h3 { font-size: var(--step-1); font-weight: 600; }
+p, li { text-wrap: pretty; max-inline-size: var(--measure); }
+small, .small { font-size: var(--step-n1); }
+/* Chiffres alignés en colonne : montants, durées, tableaux */
+.nums, table, time { font-variant-numeric: tabular-nums; }
+
+/* ---------- Surfaces ---------- */
+
+/* Une surface = un matériau. Sur fond neutre, le texte prend les crans 12 et 11 ;
+   sur fond coloré, il passe en noir ou blanc selon la clarté (seuil OKLCH 0.645). */
+body, .surface, .raised, .recessed {
+  background: var(--bg);
+  color: var(--ink);
+  --ink: var(--gray-12);
+  --ink-2: var(--gray-11);
+  --edge: var(--gray-6);
+}
+body { --bg: var(--canvas); }
+.surface { --bg: var(--canvas); }
+.raised { --bg: var(--raised); }
+.recessed { --bg: var(--recessed); }
+
+.solid, .solid-danger, .tint-warning, .tint-danger, .tint-success, .tint-accent {
+  background: var(--bg);
+  --ink: oklch(from var(--bg) clamp(0, (0.645 - l) * 999, 1) 0 0);
+  --ink-2: oklch(from var(--ink) l c h / 0.72);
+  --edge: oklch(from var(--ink) l 0 0 / 0.14);
+  color: var(--ink);
+}
+.solid { --bg: var(--accent-9); }
+.solid-danger { --bg: var(--danger); }
+/* Pastilles : la couleur fondue dans le canvas, pour rester dans la scène */
+.tint-accent { --bg: var(--accent-3); }
+.tint-warning { --bg: color-mix(in oklab, var(--warning) 20%, var(--canvas)); }
+.tint-danger { --bg: color-mix(in oklab, var(--danger) 14%, var(--canvas)); }
+.tint-success { --bg: color-mix(in oklab, var(--success) 16%, var(--canvas)); }
+
+.muted { color: var(--ink-2); }
+.accent { color: var(--accent-11); }
+a { color: var(--accent-11); text-underline-offset: 0.15em; }
+
+/* ---------- Bords ---------- */
+
+@property --bw { syntax: "<number>"; inherits: false; initial-value: 0; }
+
+/* Surface surélevée : une ombre semi-transparente, jamais une bordure pleine.
+   Fond clair : anneau dehors + ombre douce. Fond sombre : filet clair dedans + ombre plus dense.
+   En creux : l'inverse. Les ombres ne prennent pas de place, la géométrie des coins ne bouge pas. */
+:root {
+  --shadow-raised:
+    inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 0.07)),
+    0 0 0 1px light-dark(oklch(0.2 0.02 260 / 0.08), transparent),
+    0 1px 2px light-dark(oklch(0 0 0 / 0.05), transparent),
+    0 4px 12px -4px light-dark(oklch(0 0 0 / 0.08), oklch(0 0 0 / 0.5));
+  --shadow-recessed:
+    inset 0 0 0 1px light-dark(oklch(0 0 0 / 0.06), transparent),
+    0 0 0 1px light-dark(transparent, oklch(1 0 0 / 0.05));
+}
+.raised.edged { box-shadow: var(--shadow-raised); }
+.recessed.edged { box-shadow: var(--shadow-recessed); }
+
+/* Bord d'un champ : il identifie le contrôle, il doit atteindre 3:1 */
+.field-edge { --bw: 1; --edge: var(--gray-9); }
+.field-edge:hover { --edge: var(--gray-10); }
+
+/* Erreur : seulement après que la personne a touché au champ (:user-invalid), pas dès l'ouverture.
+   Le JS met aria-invalid en même temps, pour les lecteurs d'écran. Jamais la couleur seule : un message suit. */
+.field-edge:user-invalid, .field-edge[aria-invalid="true"] { --edge: var(--danger); }
+/* Champ pré-rempli par le navigateur : on garde notre fond au lieu du jaune/bleu imposé */
+.field-edge:autofill { box-shadow: inset 0 0 0 100vmax var(--raised); -webkit-text-fill-color: var(--ink); }
+
+/* ---------- États ---------- */
+
+/* Le survol n'existe qu'avec une vraie souris : au doigt, il resterait collé après le tap.
+   L'appui, lui, marche partout : il assombrit et enfonce légèrement (0.97). */
+.interactive, .ghost {
+  cursor: pointer;
+  transition: background-color var(--dur-1) ease, color var(--dur-1) ease, scale var(--dur-3) var(--ease-out);
+}
+.ghost { background: transparent; color: inherit; }
+@media (hover: hover) and (pointer: fine) {
+  .interactive:hover { background: oklch(from var(--bg) calc(l + clamp(-1, (0.645 - l) * 999, 1) * 0.05) c h); }
+  .solid.interactive:hover { background: var(--accent-10); }
+  .ghost:hover { background: var(--accent-3); }
+}
+.interactive:active { background: oklch(from var(--bg) calc(l - 0.06) c h); scale: 0.97; }
+.ghost:active { background: var(--accent-4); scale: 0.97; }
+/* Composant discret sélectionné : cran 4, sans enfoncement */
+.ghost[aria-pressed="true"], .ghost[aria-current], .ghost[aria-selected="true"] { background: var(--accent-4); }
+
+:focus-visible { outline: 2px solid var(--accent-9); outline-offset: 2px; } /* cran 9 : 3:1 sur le canvas, clair comme sombre */
+
+/* Mode contraste élevé de Windows : les ombres disparaissent, donc les bords aussi.
+   Un contour d'1 px les remplace ; :where() le laisse perdre face au contour de focus. */
+@media (forced-colors: active) {
+  :where(.raised.edged, .recessed.edged, .field-edge, .card, .dialog, .badge) { outline: 1px solid CanvasText; outline-offset: -1px; }
+}
+:disabled, [aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+
+/* ---------- Cadres et rayons concentriques ---------- */
+
+:root {
+  /* Paires rayon / padding des composants (px, sans unité pour le calcul) */
+  --r-card: 16;   --p-card: 16;
+  --r-field: 10;  --p-field: 8;
+  --r-dialog: 24; --p-dialog: 24;
+  --r-badge: 999; --p-badge: 6;
+}
+
+.frame, .nest { border: calc(var(--bw) * 1px) solid var(--edge, transparent); }
+
+.frame {
+  --r: 0; --p: 0;
+  border-radius: calc(var(--r) * 1px);
+  padding: calc(var(--p) * 1px);
+  --in-r: var(--r);
+  --in-d: calc(var(--p) + var(--bw));
+}
+.card { --r: var(--r-card); --p: var(--p-card); }
+.field { --r: var(--r-field); --p: var(--p-field); }
+.dialog { --r: var(--r-dialog); --p: var(--p-dialog); }
+.badge { --r: var(--r-badge); --p: var(--p-badge); line-height: 1.2; }
+/* Plus de padding horizontal que vertical sur un bouton : ça ne touche pas aux coins */
+.field.wide { padding-inline: calc(var(--p) * 2px); }
+
+/* Enfant direct d'un .frame qui suit ses coins : concentrique près du bord,
+   jamais sous la moitié du rayon parent, son propre rayon dès 2× le rayon parent.
+   --own = son rayon normal, --m = sa marge. Ne pas cumuler .nest et .frame. */
+.nest {
+  --r: var(--in-r);
+  --d: calc(var(--in-d) + var(--m, 0));
+  --own: var(--r-field);
+  border-radius: calc(
+    max(
+      var(--r) - var(--d),
+      min(var(--own), max(var(--r) / 2, var(--own) * (var(--d) - var(--r) / 2) / (1.5 * var(--r))))
+    ) * 1px
+  );
+}
+.nest.as-badge { --own: var(--r-badge); }
+
+/* ---------- Mise en page (sans media queries) ---------- */
+
+/* Pile verticale à espacement régulier */
+.stack { display: flex; flex-direction: column; gap: var(--gap, var(--space-s)); }
+/* Rangée qui passe à la ligne comme des mots (boutons, étiquettes, filtres) */
+.cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap, var(--space-xs)); }
+/* Barre latérale + contenu, qui s'empilent quand le contenu passe sous --min-content */
+.with-sidebar { display: flex; flex-wrap: wrap; gap: var(--gap, var(--space-m)); }
+.with-sidebar > :first-child { flex-basis: var(--side, 16rem); flex-grow: 1; }
+.with-sidebar > :last-child { flex-basis: 0; flex-grow: 999; min-inline-size: var(--min-content, 55%); }
+/* Tout sur une ligne, ou tout en colonne : jamais d'état intermédiaire bancal */
+.switcher { display: flex; flex-wrap: wrap; gap: var(--gap, var(--space-s)); }
+.switcher > * { flex-grow: 1; flex-basis: calc((var(--threshold, 30rem) - 100%) * 999); }
+/* Grille de cartes de même largeur, autant de colonnes que la place permet */
+.auto-grid { display: grid; gap: var(--gap, var(--space-s)); grid-template-columns: repeat(auto-fit, minmax(min(var(--min, 15rem), 100%), 1fr)); }
+/* Colonne centrée, largeur de lecture */
+.center { box-sizing: content-box; max-inline-size: var(--max, 70rem); margin-inline: auto; padding-inline: var(--gutter, var(--space-s-m)); }
+/* Plein écran avec un élément principal centré verticalement (accueil, connexion, vide) */
+.cover { display: flex; flex-direction: column; min-block-size: var(--cover-h, 100dvh); gap: var(--space-s); }
+.cover > .principal { margin-block: auto; }
+/* Défilement horizontal (vignettes, onglets nombreux) */
+.reel { display: flex; gap: var(--gap, var(--space-xs)); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-block-end: var(--space-3xs); }
+.reel > * { flex: 0 0 auto; scroll-snap-align: start; }
+/* Cadre à ratio fixe pour images et vidéos */
+.ratio { aspect-ratio: var(--ratio, 16 / 9); overflow: hidden; }
+.ratio > img, .ratio > video { inline-size: 100%; block-size: 100%; object-fit: cover; }
+/* Icône à la taille du texte, alignée sur la ligne */
+.icon { inline-size: 1em; block-size: 1em; flex-shrink: 0; }
+.with-icon { display: inline-flex; align-items: center; gap: 0.45em; }
+
+/* Texte pour lecteurs d'écran uniquement */
+.sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- Mouvement ---------- */
+
+:root {
+  /* Durées. Une animation d'interface reste sous 300 ms ;
+     seuls dialogues, tiroirs et toasts vont au-delà (jusqu'à 500 ms). */
+  --dur-1: 70ms;   /* changement de couleur au survol */
+  --dur-2: 125ms;  /* infobulle, petit popover */
+  --dur-3: 150ms;  /* appui sur un bouton, petite expansion */
+  --dur-4: 220ms;  /* menu déroulant, accordéon */
+  --dur-5: 400ms;  /* dialogue, tiroir, toast */
+  --dur-6: 700ms;  /* site vitrine uniquement : entrée de page */
+
+  /* Courbes. Jamais d'ease-in sur l'interface : il retarde le premier mouvement,
+     pile au moment où l'œil regarde. */
+  --ease-out: cubic-bezier(.16, 1, .3, 1);      /* entrées, sorties, réponses : la courbe signature */
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);  /* un élément qui se déplace à l'écran */
+  --ease-drawer: cubic-bezier(.32, .72, 0, 1);  /* tiroir, feuille du bas (façon iOS) */
+  --ease-io: var(--ease-in-out);                /* alias utilisé par le Carnet */
+  --ease-overshoot: cubic-bezier(.34, 1.4, .64, 1); /* dépasse un peu, puis revient : petits éléments seulement */
+  /* Couleur et survol : le simple « ease » ; jauges et rotations continues : « linear » */
+}
+
+/* Trois niveaux posés sur <html data-motion> par le script du Carnet (fiche 1).
+   « doux » (choisi aussi quand le système demande moins d'animations) : fondus seulement.
+   « reduced » : choix explicite de la personne, rien ne bouge. */
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation: none !important; /* l'état final est déjà écrit dans le CSS (règle du Carnet), rien ne reste à mi-chemin */
+  scroll-behavior: auto !important;
+}
+/* Pas de « transition-duration: .01ms » global : on retire le déplacement composant par composant,
+   les changements de couleur et d'opacité restent. */
+:root[data-motion="reduced"] :is(.pop-in, .rise-in, dialog, .interactive, .ghost, .icon-swap > *) { scale: none !important; translate: none !important; }
+:root[data-motion="reduced"] .mask-reveal { transition: none; }
+:root[data-motion="reduced"]::view-transition-group(*),
+:root[data-motion="reduced"]::view-transition-old(*),
+:root[data-motion="reduced"]::view-transition-new(*) { animation: none !important; }
+
+/* Entrées sans JS : l'état de départ est dans @starting-style, la transition reste
+   interruptible (une keyframe repartirait de zéro). Jamais depuis scale(0). */
+.pop-in {
+  transform-origin: var(--origin, top center); /* part du bouton qui l'ouvre */
+  transition: opacity var(--dur-2) var(--ease-out), scale var(--dur-2) var(--ease-out);
+  @starting-style { opacity: 0; scale: .96; }
+}
+.rise-in {
+  transition: opacity var(--dur-4) var(--ease-out), translate var(--dur-4) var(--ease-out);
+  @starting-style { opacity: 0; translate: 0 8px; }
+}
+
+/* Dialogue : centré, il ne part d'aucun bouton. La sortie est plus courte que l'entrée. */
+dialog {
+  transition: opacity var(--dur-4) var(--ease-out), scale var(--dur-4) var(--ease-out),
+              display var(--dur-4) allow-discrete, overlay var(--dur-4) allow-discrete;
+  opacity: 0; scale: .97;
+}
+dialog[open] {
+  opacity: 1; scale: 1;
+  transition-duration: var(--dur-5);
+  @starting-style { opacity: 0; scale: .97; }
+}
+dialog::backdrop { background: oklch(0.15 0.02 260 / 0.45); transition: opacity var(--dur-4) ease; }
+dialog[open]::backdrop { @starting-style { opacity: 0; } }
+
+/* Moins de mouvement = des fondus, pas plus rien du tout */
+:root[data-motion="doux"] :is(.pop-in, .rise-in, dialog) { scale: none; translate: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion]) :is(.pop-in, .rise-in, dialog) { scale: none; translate: none; }
+  :root:not([data-motion]) :is(.interactive, .ghost):active { scale: none; }
+}
+
+/* ---------- Micro-interactions ---------- */
+
+/* Pulsation de confirmation : ajouter la classe après une action réussie, la retirer à animationend */
+@keyframes pulse { 40% { scale: 1.06; } }
+.pulse { animation: pulse 400ms var(--ease-out); }
+/* Variante : une onde qui s'échappe de l'élément */
+@keyframes pulse-ring { from { box-shadow: 0 0 0 0 oklch(from var(--accent-9) l c h / .45); } to { box-shadow: 0 0 0 10px oklch(from var(--accent-9) l c h / 0); } }
+.pulse-ring { animation: pulse-ring 600ms var(--ease-out); }
+
+/* Changement d'icône : deux icônes superposées, data-state="b" sur le bouton affiche la seconde */
+.icon-swap { display: inline-grid; }
+.icon-swap > * {
+  grid-area: 1 / 1;
+  transition: opacity 200ms var(--ease-out), scale 200ms var(--ease-out), filter 200ms var(--ease-out);
+}
+.icon-swap > :last-child,
+[data-state="b"] .icon-swap > :first-child,
+.icon-swap[data-state="b"] > :first-child { opacity: 0; scale: .6; filter: blur(4px); }
+[data-state="b"] .icon-swap > :last-child,
+.icon-swap[data-state="b"] > :last-child { opacity: 1; scale: 1; filter: none; }
+
+/* Révélation par masque : le contenu est en place, seul le cadre de découpe s'ouvre */
+.mask-reveal {
+  clip-path: inset(0);
+  transition: clip-path 600ms var(--ease-in-out);
+  @starting-style { clip-path: inset(0 100% 0 0); }
+}
+.mask-reveal.from-center { @starting-style { clip-path: inset(0 50% 0 50%); } }
+
+/* Petits éléments qui réagissent : léger dépassement en fin de course */
+.overshoot { transition-timing-function: var(--ease-overshoot); }
+
+/* Zone de tap agrandie à 44 px sans changer le dessin (loi de Fitts) */
+.hit-area { position: relative; }
+.hit-area::after { content: ""; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; inline-size: max(100%, 44px); block-size: max(100%, 44px); }
+
+:root[data-motion="doux"] :is(.pulse, .pulse-ring) { animation: none; }
+:root[data-motion="doux"] .icon-swap > * { scale: none !important; }
+:root[data-motion="doux"] .mask-reveal { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion]) :is(.pulse, .pulse-ring) { animation: none; }
+  :root:not([data-motion]) .mask-reveal { transition: none; }
+}
+
+/* ---------- Sur téléphone ---------- */
+
+/* Ce qui sépare « un site dans un navigateur » d'une app installée.
+   À compléter dans le <head> :
+   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+   <meta name="theme-color" media="(prefers-color-scheme: light)" content="(couleur du haut de page)">
+   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="(idem en sombre)"> */
+html {
+  -webkit-tap-highlight-color: transparent; /* plus de flash gris au tap */
+  overscroll-behavior: none;                /* pas de « tirer pour rafraîchir » dans une app */
+}
+/* Sous 16 px, iOS zoome sur le champ et ne dézoome pas */
+input, textarea, select { font-size: max(16px, 1em); }
+/* Réponse immédiate au tap, et pas de sélection du libellé à l'appui long */
+button, a, [role="button"], label { touch-action: manipulation; }
+button, [role="button"], [role="tab"], .badge {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Les zones qui défilent ne font pas bouger la page derrière */
+.scroll-zone { overflow-y: auto; overscroll-behavior: contain; }
+/* Hauteur réelle de l'écran visible, barre d'adresse comprise */
+.app-shell { min-block-size: 100dvh; }
+/* Barres fixes : on se décale de l'encoche et de la barre d'accueil */
+.top-bar { padding-top: env(safe-area-inset-top, 0px); }
+.bottom-bar { padding-bottom: env(safe-area-inset-bottom, 0px); }
+/* Un champ qui prend le focus ne finit pas caché sous une barre fixe : --bar = hauteur de la barre */
+.scroll-zone, html { scroll-padding-block: var(--bar-top, 0px) var(--bar, 0px); }
+
+/* Les longues chaînes sans espace (e-mails, liens, noms de fichiers) passent à la ligne */
+body { overflow-wrap: break-word; }

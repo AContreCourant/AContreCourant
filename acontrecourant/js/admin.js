@@ -11,11 +11,10 @@ const pluriel = (n, mot, pl = mot + 's') => `${n} ${n > 1 ? pl : mot}`;
 const CHOIX = ['select', 'radio', 'checkbox'];
 const TEXTE = ['short_text', 'long_text', 'email'];
 
+// deux réglages : la marque et la teinte des gris, le reste de la palette en découle (mêmes clés qu'avant en base)
 const COULEURS = {
-  gold: { key: 'color_gold', css: '--or', defaut: '#fabb00' },
-  'blue-bg': { key: 'color_blue_bg', css: '--bleu', defaut: '#1d55c4' },
-  'blue-deep': { key: 'color_blue_deep', css: '--abysse', defaut: '#03134f' },
-  'blue-accent': { key: 'color_blue_accent', css: '--bleu-vif', defaut: '#00368c' },
+  brand: { key: 'color_gold', css: '--brand', defaut: '#fabb00' },
+  gray: { key: 'color_blue_bg', css: '--gray-from', defaut: '#1d55c4' },
 };
 const CHAMPS = { title: 'c-title', subtitle: 'c-subtitle', intro: 'c-intro', submit_label: 'c-submit-label', success_message: 'c-success', discord_url: 'c-discord' };
 
@@ -387,11 +386,11 @@ const ligne = (q, i) => {
   f('.move-down').addEventListener('click', () => deplacer(q, 1));
 
   // suppression en deux clics, sans fenêtre de confirmation
-  const sup = f('.delete-btn');
+  const sup = f('.delete-btn'), icone = [...sup.childNodes];
   sup.addEventListener('click', async () => {
     if (q.id && !sup.classList.contains('confirmer')) {
       sup.classList.add('confirmer'); sup.textContent = 'Supprimer ?'; sup.setAttribute('aria-label', 'Confirmer la suppression');
-      setTimeout(() => { sup.classList.remove('confirmer'); sup.textContent = '✕'; sup.setAttribute('aria-label', 'Supprimer'); }, 3000);
+      setTimeout(() => { sup.classList.remove('confirmer'); sup.replaceChildren(...icone); sup.setAttribute('aria-label', 'Supprimer la question'); }, 3000);
       return;
     }
     if (q.id) await api(`?resource=questions&id=${q.id}`, { method: 'DELETE' });

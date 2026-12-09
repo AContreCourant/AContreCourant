@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { applyColorMap } from './apply-colors.js';
-import { reveal, entree } from './mouvement.js';
+import { entree } from './mouvement.js';
 
 const { url, anonKey } = window.SUPABASE_CONFIG;
 const supabase = createClient(url, anonKey);
@@ -29,6 +29,5 @@ if (error || !page) {
 } else {
   if (page.title) { titre.textContent = page.title; document.title = `${page.title} · À Contre-Courant`; }
   corps.replaceChildren(...(page.content ? blocs(page.content) : [Object.assign(document.createElement('p'), { textContent: 'Cette page arrive bientôt.' })]));
-  reveal(corps, ':scope > *');
 }
 corps.removeAttribute('aria-busy');

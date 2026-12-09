@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>À Contre-Courant</title>
 <meta name="description" content="Tu as un avis qui va à contre-courant sur une licence, un film, un jeu ? Envoie-le anonymement à Lanfey.">
-<meta name="theme-color" content="#1d55c4">
+<meta name="theme-color" content="#182f5b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/style.css">
-<script src="js/effets.js"></script>
+<link rel="stylesheet" href="/acontrecourant/css/base-ui.css">
+<link rel="stylesheet" href="/acontrecourant/css/acc.css">
+<script src="/acontrecourant/js/effets.js"></script>
 </head>
 <body>
 
@@ -23,6 +24,7 @@
     <span class="filet" aria-hidden="true"></span>
     <p class="sous-titre" id="sous-titre" hidden></p>
     <p class="intro" id="intro" hidden></p>
+    <a class="btn fin creux" id="vers-discord" target="_blank" rel="noopener" hidden>Rejoindre le Discord</a>
   </header>
 
   <main>
@@ -30,13 +32,16 @@
     <form class="avis" id="avis" novalidate hidden></form>
 
     <section class="envoye" id="envoye" aria-labelledby="envoye-titre" hidden>
-      <div class="env" id="env" aria-hidden="true">
-        <span class="env-ombre"></span>
-        <span class="env-dos"></span>
-        <span class="env-carte"><span class="env-mini">À Contre-Courant</span><span class="env-titre" id="env-titre"></span></span>
-        <span class="env-face"></span>
-        <span class="env-rabat"></span>
-        <span class="env-cachet"></span>
+      <div class="btl" id="btl" aria-hidden="true">
+        <span class="btl-ombre"></span>
+        <span class="btl-rouleau"></span>
+        <svg class="btl-verre" viewBox="0 0 250 100">
+          <path d="M30 15H150C175 15 185 38 200 38H230V62H200C185 62 175 85 150 85H30C14 85 6 72 6 50S14 15 30 15Z"/>
+          <rect class="btl-bague" x="224" y="35" width="9" height="30" rx="3"/>
+          <path class="btl-reflet" d="M30 25H140"/>
+        </svg>
+        <span class="btl-bouchon"></span>
+        <span class="btl-carte"><span class="btl-mini">À Contre-Courant</span><span class="btl-titre" id="btl-titre"></span></span>
       </div>
       <h2 id="envoye-titre" tabindex="-1">Ton avis est à la mer&nbsp;!</h2>
       <span class="filet" aria-hidden="true"></span>
@@ -52,17 +57,24 @@
 <footer class="pied">
   <p class="pied-texte" id="pied-texte" hidden></p>
   <nav aria-label="Pages du site">
-    <a href="/cgu">CGU</a>
-    <a href="/confidentialite">Confidentialité</a>
-    <button type="button" id="effets">Réduire les effets</button>
+    <a href="/acontrecourant/cgu">CGU</a>
+    <a href="/acontrecourant/confidentialite">Confidentialité</a>
   </nav>
+  <div class="effets" role="group" aria-labelledby="effets-titre">
+    <span id="effets-titre">Effets</span>
+    <div class="effets-piste">
+      <button type="button" data-effets="full">Tous</button>
+      <button type="button" data-effets="doux">Doux</button>
+      <button type="button" data-effets="reduced">Aucun</button>
+    </div>
+  </div>
 </footer>
 
 <button class="suite" type="button" id="suite" aria-label="Aller à la prochaine question obligatoire"><b id="suite-reste"></b></button>
 
-<script src="js/config.js"></script>
-<script src="js/fond.js" defer></script>
-<script src="js/pied.js" defer></script>
-<script type="module" src="js/main.js"></script>
+<script src="/acontrecourant/js/config.js"></script>
+<script src="/acontrecourant/js/fond.js" defer></script>
+<script src="/acontrecourant/js/pied.js" defer></script>
+<script type="module" src="/acontrecourant/js/main.js"></script>
 </body>
 </html>

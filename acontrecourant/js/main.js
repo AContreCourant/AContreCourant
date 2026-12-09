@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { applyColorMap } from './apply-colors.js';
-import { reveal, entree, reduced, doux } from './mouvement.js';
+import { entree, reduced, doux } from './mouvement.js';
 
 const ENVOI = '/api/submit';
 const BROUILLON = 'acc-brouillon';
@@ -28,9 +28,10 @@ const contenu = (rows) => {
   for (const [id, cle] of [['sous-titre', 'subtitle'], ['intro', 'intro'], ['pied-texte', 'footer_text']]) {
     if (map[cle]) { $('#' + id).textContent = map[cle]; $('#' + id).hidden = false; }
   }
+  if (/^https:\/\//.test(map.discord_url || '')) { const d = $('#vers-discord'); d.href = map.discord_url; d.hidden = false; }
   if (map.logo_url) { const logo = $('#logo'); logo.src = map.logo_url; logo.alt = map.title || 'À Contre-Courant'; logo.hidden = false; }
   texte = {
-    envoyer: map.submit_label || 'Envoyer',
+    envoyer: map.submit_label || 'Envoyer mon avis',
     merci: map.success_message || 'Merci pour ta participation. Lanfey lira ton avis, et s’il est sélectionné, il pourra être repris anonymement dans À Contre-Courant.',
     discord: /^https:\/\//.test(map.discord_url || '') ? map.discord_url : '',
   };
@@ -83,7 +84,7 @@ const depot = (q) => {
   const liste = el('ul', { className: 'pieces' });
   const lien = el('input', { className: 'saisie', type: 'url', inputMode: 'url', placeholder: '…ou colle un lien : TikTok, YouTube, X, article…' });
   lien.setAttribute('aria-label', 'Lien à ajouter');
-  const ajouter = el('button', { type: 'button', className: 'btn fin creux', textContent: 'Ajouter' });
+  const ajouter = el('button', { type: 'button', className: 'btn fin creux', textContent: 'Ajouter le lien' });
   const boite = el('div', { className: 'depot' }, input, zone, liste, el('div', { className: 'lien' }, lien, ajouter));
 
   const taille = (o) => (o < 1e6 ? `${Math.max(1, Math.round(o / 1e3))} Ko` : `${(o / 1e6).toFixed(1).replace('.', ',')} Mo`);
@@ -226,11 +227,12 @@ const repondu = (q) => {
 const boiteDe = (q) => form.querySelector(`[data-id="${CSS.escape(q.id)}"]`);
 
 const effacerErreur = (boite) => { boite.classList.remove('erreur'); boite.querySelector('.question-erreur')?.remove(); boite.querySelectorAll('[aria-invalid]').forEach((c) => c.removeAttribute('aria-invalid')); };
+const ALERTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>';
 const signaler = (q, message) => {
   const boite = boiteDe(q);
   effacerErreur(boite);
   boite.classList.add('erreur');
-  const msg = el('p', { className: 'question-erreur', id: `err-${q.id}`, textContent: message });
+  const msg = el('p', { className: 'question-erreur', id: `err-${q.id}`, innerHTML: ALERTE }, el('span', { textContent: message }));
   boite.append(msg);
   const champ = boite.querySelector('.saisie, input');
   champ?.setAttribute('aria-invalid', 'true');
@@ -340,59 +342,57 @@ form.addEventListener('input', changement);
 form.addEventListener('change', changement);
 
 
-// l'avis glisse dans l'enveloppe, le cachet tombe, et elle prend le large
-const env = $('#env');
-const fermerEnveloppe = () => {
-  env.classList.remove('ouverte', 'au-large');
+// l'avis se roule, descend dans la bouteille, le bouchon se met, et elle prend le large
+const btl = $('#btl');
+const boucherBouteille = () => {
+  btl.classList.remove('ouverte', 'au-large');
   if (reduced()) return Promise.resolve();
-  if (doux()) return env.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 }).finished;
+  if (doux()) return btl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 }).finished;
   const a = (cible, kf, o) => cible.animate(kf, { fill: 'backwards', ...o }).finished;
-  const q = (s) => env.querySelector(s);
+  const q = (s) => btl.querySelector(s);
   return Promise.all([
-    a(env, [{ opacity: 0, transform: 'translateY(30px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: OUT }),
-    a(q('.env-carte'), [{ transform: 'translateY(-62%)' }, { transform: 'translateY(-62%)', offset: .35 }, { transform: 'none' }], { duration: 1100, delay: 200, easing: 'cubic-bezier(.5, 0, .3, 1)' }),
-    a(q('.env-rabat'), [
-      { transform: 'perspective(900px) rotateX(180deg)', zIndex: 0 },
-      { transform: 'perspective(900px) rotateX(90deg)', zIndex: 0, offset: .5 },
-      { transform: 'perspective(900px) rotateX(90deg)', zIndex: 3, offset: .501 },
-      { transform: 'perspective(900px) rotateX(0deg)', zIndex: 3 },
-    ], { duration: 600, delay: 1250, easing: 'cubic-bezier(.45, 0, .25, 1)' }),
-    a(q('.env-cachet'), [
-      { scale: 2.4, opacity: 0, filter: 'blur(3px)' },
-      { scale: .86, opacity: 1, filter: 'blur(0)', offset: .55 },
-      { scale: 1.04, offset: .78 },
-      { scale: 1, opacity: 1, filter: 'blur(0)' },
-    ], { duration: 750, delay: 1800, easing: 'cubic-bezier(.3, 0, .2, 1)' }),
+    a(btl, [{ opacity: 0, transform: 'translateY(30px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: OUT }),
+    a(q('.btl-carte'), [
+      { opacity: 0, transform: 'translateY(12px)' },
+      { opacity: 1, transform: 'none', offset: .2 },
+      { opacity: 1, transform: 'none', offset: .45 },
+      { opacity: 1, transform: 'scale(.42, .26)', offset: .7 },
+      { opacity: 0, transform: 'translateY(125%) scale(.42, .26)' },
+    ], { duration: 1700, delay: 200, easing: 'cubic-bezier(.5, 0, .3, 1)' }),
+    a(q('.btl-rouleau'), [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 1650 }),
+    a(q('.btl-bouchon'), [
+      { translate: '2.4rem -.6rem', rotate: '30deg', opacity: 0 },
+      { translate: '-3px 0', rotate: '0deg', opacity: 1, offset: .6 },
+      { translate: '0 0', rotate: '0deg', opacity: 1 },
+    ], { duration: 650, delay: 1950, easing: 'cubic-bezier(.3, 0, .2, 1)' }),
   ]);
 };
 
 const partir = async (titre) => {
-  $('#env-titre').textContent = titre || 'Ton avis';
+  $('#btl-titre').textContent = titre || 'Ton avis';
   $('#envoye-texte').textContent = texte.merci;
   const rejoindre = $('#rejoindre');
   rejoindre.hidden = !texte.discord;
   if (texte.discord) rejoindre.href = texte.discord;
-  if (!reduced()) await Promise.all([form, entete].map((x) => x.animate([{ opacity: 1 }, { opacity: 0, translate: '0 -12px' }], { duration: 350, easing: 'ease-in', fill: 'forwards' }).finished));
+  if (!reduced()) await Promise.all([form, entete].map((x) => x.animate([{ opacity: 1 }, { opacity: 0, translate: '0 -12px' }], { duration: 280, easing: OUT, fill: 'forwards' }).finished));
   form.hidden = true; entete.hidden = true; suite.classList.remove('visible');
   form.getAnimations().concat(entete.getAnimations()).forEach((x) => x.cancel());
   envoye.hidden = false;
   scrollTo({ top: 0, behavior: 'instant' });
-  const fini = fermerEnveloppe();
+  const fini = boucherBouteille();
   entree(envoye, doux() ? 0 : 2300);
   $('#envoye-titre').focus({ preventScroll: true });
   await fini;
-  env.classList.add('au-large');
-  const r = env.getBoundingClientRect();
+  btl.classList.add('au-large');
+  const r = btl.getBoundingClientRect();
   if (!doux()) window.accBulles?.(r.left + r.width / 2, r.bottom, { n: 14, force: .8 });
 };
 
 $('#encore').addEventListener('click', () => {
   vider();
   envoye.hidden = true; entete.hidden = false; form.hidden = false;
-  env.classList.add('ouverte');
+  btl.classList.add('ouverte');
   scrollTo({ top: 0, behavior: 'instant' });
-  entree(entete);
-  reveal(form, '.question, .envoi');
   form.querySelector('.saisie, input')?.focus({ preventScroll: true });
 });
 
@@ -412,8 +412,7 @@ addEventListener('keydown', (e) => {
 
 
 const demarrer = async () => {
-  env.classList.add('ouverte');
-  entree(entete);
+  btl.classList.add('ouverte');
   const [{ data: rows }, { data: qs, error }] = await Promise.all([
     supabase.from('site_content').select('key,value'),
     supabase.from('questions').select('*').eq('active', true).order('position', { ascending: true }),
@@ -428,6 +427,5 @@ const demarrer = async () => {
   form.hidden = false;
   progression();
   montrerSuite();
-  reveal(form, '.question, .envoi');
 };
 demarrer();

@@ -61,6 +61,23 @@ const logo = async (req, res) => {
 const texte = (v) => (Array.isArray(v) ? v.join(', ') : typeof v === 'string' ? v.trim() : '');
 const coupe = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
 
+// même mise en page que les messages du serveur, sans la police : parchemin, ↠ pour la question, ➥ pour la réponse
+const PARCHEMIN = '●▬▬▬▬▬▬▬▬▬▬▬▬▬๑۩۩๑▬▬▬▬▬▬▬▬▬▬▬▬▬●';
+const ETOILES = '⚘    ✧  　 ⋆ · 　 *           ˚ ˚ 　　 ✦           ·             .             °        ⋆          ·        ✵    · ';
+const LARGEUR = 72;
+// coupe aux espaces pour ne pas dépasser le parchemin ; la suite repart au bord, comme dans le code du navire
+const aLaLigne = (debut, t) => t.split('\n').map((ligne, i) => {
+  let cur = i ? '' : debut;
+  const out = [];
+  for (const mot of ligne.split(' ')) {
+    if (cur.trim() && (cur + ' ' + mot).length > LARGEUR) { out.push(cur); cur = mot; }
+    else cur = cur && cur !== debut ? `${cur} ${mot}` : cur + mot;
+  }
+  out.push(cur);
+  return out.join('\n');
+}).join('\n');
+const sansNumero = (l) => l.replace(/^\s*\d+\s*(bis)?\s*[.)]\s*/i, '').trim();
+
 const publier = async (req, res, { id }) => {
   if (req.method !== 'POST') return res.status(405).end();
   if (!id) return res.status(400).json({ error: 'id manquant' });
@@ -80,24 +97,30 @@ const publier = async (req, res, { id }) => {
   if (qs.some((q) => q.type === 'consent' && a[q.id] === false)) return res.status(403).json({ error: 'La personne n’a pas donné son accord' });
 
   const titreQ = qs.find((q) => q.is_email_title), licenceQ = qs.find((q) => q.is_email_category);
-  const titre = texte(a[titreQ?.id]) || 'Avis à contre-courant';
+  const licence = texte(a[licenceQ?.id]);
+  const titre = [texte(a[titreQ?.id]) || 'Avis à contre-courant', licence].filter(Boolean).join(' - ');
   // seulement les réponses écrites : ni l'e-mail, ni les fichiers, ni les cases
   const blocs = qs.filter((q) => q !== titreQ && q !== licenceQ && ['short_text', 'long_text'].includes(q.type) && texte(a[q.id]))
-    .map((q) => `**${q.label}**\n${texte(a[q.id])}`);
-  const fin = '\n\n*Toi aussi, envoie ton avis : lanfey.fr/acontrecourant*';
-  const post = coupe(blocs.join('\n\n'), 2000 - fin.length) + fin;
+    .map((q) => `↠ ${sansNumero(q.label)}\n${aLaLigne('       ➥ ', texte(a[q.id]))}`);
+  const fin = `\n\n${aLaLigne('━ ', 'Toi aussi, envoie ton avis : https://lanfey.fr/acontrecourant')}\n${PARCHEMIN}`;
+  // les étoiles entre les questions sautent si le post dépasse les 2 000 caractères de Discord
+  const corpsAvec = (sep) => blocs.join(sep);
+  const place = 2000 - PARCHEMIN.length - 1 - fin.length;
+  const milieu = corpsAvec(`\n\n${ETOILES}\n\n`).length <= place ? corpsAvec(`\n\n${ETOILES}\n\n`) : coupe(corpsAvec('\n\n'), place);
+  const post = `${PARCHEMIN}\n${milieu}${fin}`;
 
   let tags = {};
   try { tags = JSON.parse(FORUM_TAGS || '{}'); } catch (e) {}
   const cle = (t) => t.trim().toLowerCase();
   const parLicence = Object.fromEntries(Object.entries(tags).map(([k, v]) => [cle(k), v]));
+  // flags 4 plus bas : pas d'aperçu du lien lanfey.fr sous le post
   const licences = [].concat(a[licenceQ?.id] || []).map(String);
   const tag = licences.map((l) => parLicence[cle(l)]).find(Boolean) || parLicence.autre;
 
   const envoi = await fetch(`${DISCORD_WEBHOOK_FORUM}?wait=true`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ thread_name: coupe(titre, 100), content: post, applied_tags: tag ? [tag] : [], allowed_mentions: { parse: [] } }),
+    body: JSON.stringify({ thread_name: coupe(titre, 100), content: post, applied_tags: tag ? [tag] : [], allowed_mentions: { parse: [] }, flags: 4 }),
   });
   if (!envoi.ok) return res.status(502).json({ error: `Discord ${envoi.status} : ${await envoi.text()}` });
   const message = await envoi.json();

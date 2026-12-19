@@ -57,7 +57,55 @@ const logo = async (req, res) => {
   relayer(res, await rest('site_content?key=eq.logo_url', { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ value: `${URL_SUPABASE}/storage/v1/object/public/site-assets/${nom}`, updated_at: maintenant() }) }));
 };
 
-const ROUTES = { questions, content: contenu, legal: legales, submissions: avis, logo };
+// publie un avis dans le forum avis-contre-courant par le webhook, une seule fois
+const texte = (v) => (Array.isArray(v) ? v.join(', ') : typeof v === 'string' ? v.trim() : '');
+const coupe = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+
+const publier = async (req, res, { id }) => {
+  if (req.method !== 'POST') return res.status(405).end();
+  if (!id) return res.status(400).json({ error: 'id manquant' });
+  const { DISCORD_WEBHOOK_FORUM, FORUM_TAGS } = process.env;
+  if (!DISCORD_WEBHOOK_FORUM) return res.status(500).json({ error: 'DISCORD_WEBHOOK_FORUM manquant' });
+
+  const [rs, rq] = await Promise.all([
+    rest(`submissions?id=eq.${encodeURIComponent(id)}&select=*`),
+    rest('questions?select=id,label,type,position,is_email_title,is_email_category&order=position.asc'),
+  ]);
+  const [s] = rs.ok ? await rs.json() : [];
+  const qs = rq.ok ? await rq.json() : [];
+  if (!s) return res.status(404).json({ error: 'Avis introuvable' });
+  if (s.published_at) return res.status(409).json({ error: 'Avis déjà publié' });
+  const a = s.answers || {};
+  // une case d'accord décochée (repris dans À Contre-Courant…) : on ne publie pas
+  if (qs.some((q) => q.type === 'consent' && a[q.id] === false)) return res.status(403).json({ error: 'La personne n’a pas donné son accord' });
+
+  const titreQ = qs.find((q) => q.is_email_title), licenceQ = qs.find((q) => q.is_email_category);
+  const titre = texte(a[titreQ?.id]) || 'Avis à contre-courant';
+  // seulement les réponses écrites : ni l'e-mail, ni les fichiers, ni les cases
+  const blocs = qs.filter((q) => q !== titreQ && q !== licenceQ && ['short_text', 'long_text'].includes(q.type) && texte(a[q.id]))
+    .map((q) => `**${q.label}**\n${texte(a[q.id])}`);
+  const fin = '\n\n*Toi aussi, envoie ton avis : lanfey.fr/acontrecourant*';
+  const post = coupe(blocs.join('\n\n'), 2000 - fin.length) + fin;
+
+  let tags = {};
+  try { tags = JSON.parse(FORUM_TAGS || '{}'); } catch (e) {}
+  const cle = (t) => t.trim().toLowerCase();
+  const parLicence = Object.fromEntries(Object.entries(tags).map(([k, v]) => [cle(k), v]));
+  const licences = [].concat(a[licenceQ?.id] || []).map(String);
+  const tag = licences.map((l) => parLicence[cle(l)]).find(Boolean) || parLicence.autre;
+
+  const envoi = await fetch(`${DISCORD_WEBHOOK_FORUM}?wait=true`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ thread_name: coupe(titre, 100), content: post, applied_tags: tag ? [tag] : [], allowed_mentions: { parse: [] } }),
+  });
+  if (!envoi.ok) return res.status(502).json({ error: `Discord ${envoi.status} : ${await envoi.text()}` });
+  const message = await envoi.json();
+  // le fil d'un post de forum porte l'identifiant renvoyé dans channel_id
+  relayer(res, await rest(`submissions?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ published_at: maintenant(), discord_thread_id: message.channel_id }) }));
+};
+
+const ROUTES = { questions, content: contenu, legal: legales, submissions: avis, logo, publish: publier };
 
 module.exports = async (req, res) => {
   if (!pret() || !process.env.SESSION_SECRET) return res.status(500).json({ error: 'Variables Supabase ou SESSION_SECRET manquantes' });

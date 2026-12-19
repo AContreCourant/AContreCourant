@@ -278,15 +278,43 @@ const pastilles = () => {
 
 const detail = (s) => {
   const vue = $('#results-detail-view'), tete = $('#results-detail-header');
-  if (!s) { vue.innerHTML = ''; tete.hidden = true; return; }
+  if (!s) { vue.innerHTML = ''; tete.hidden = true; $('#results-publish-row').hidden = true; return; }
   $('#results-detail-title').textContent = titreDe(s) || 'Avis sans titre';
   $('#results-detail-date').textContent = date(s);
   tete.hidden = false;
+  boutonPublier(s);
   const ids = Object.keys(s.answers || {}).sort((a, b) => position(a) - position(b));
   vue.innerHTML = `<dl class="results-detail-list">${ids.map((id) => `<div><dt>${esc(libelle(id))}</dt><dd>${formater(s.answers[id])}</dd></div>`).join('')}</dl>`;
   $$('#results-table-wrap tr.selected').forEach((tr) => tr.classList.remove('selected'));
   $(`#results-table-wrap tr[data-id="${s.id}"]`)?.classList.add('selected');
 };
+
+// publier dans le forum : deux clics, comme la suppression, car le post est public
+const publier = $('#results-publish');
+let courant = null, confirme = 0;
+const boutonPublier = (s) => {
+  courant = s; clearTimeout(confirme); confirme = 0;
+  $('#results-publish-row').hidden = false;
+  publier.disabled = !!s.published_at;
+  publier.textContent = s.published_at ? `Publié le ${new Date(s.published_at).toLocaleDateString('fr-FR', { dateStyle: 'medium' })}` : 'Publier dans le forum';
+};
+publier.addEventListener('click', async () => {
+  const s = courant;
+  if (!s || s.published_at) return;
+  if (!confirme) {
+    publier.textContent = 'Publier ? Clique encore';
+    confirme = setTimeout(() => boutonPublier(s), 3000);
+    return;
+  }
+  clearTimeout(confirme); confirme = 0;
+  publier.disabled = true; publier.textContent = 'Publication…';
+  try {
+    const [maj] = await (await api(`?resource=publish&id=${s.id}`, { method: 'POST' })).json();
+    Object.assign(s, maj);
+    dire('Avis publié dans le forum.');
+  } catch (e) {}
+  if (courant === s) boutonPublier(s);
+});
 
 const choisir = (s, basculer = true) => {
   const i = avis.indexOf(s);

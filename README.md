@@ -45,6 +45,8 @@ supabase/           migrations à lancer une fois dans le SQL Editor
 | `SESSION_SECRET` | longue chaîne au hasard qui signe les sessions |
 | `CRON_SECRET` | longue chaîne au hasard, protège le réveil quotidien |
 | `RESEND_API_KEY`, `NOTIFY_EMAIL` | facultatives : un e-mail à chaque avis |
+| `DISCORD_WEBHOOK_FORUM` | facultative : adresse du webhook du forum avis-contre-courant, pour le bouton « Publier dans le forum » |
+| `FORUM_TAGS` | avec la précédente : `{"Le Seigneur des Anneaux": "identifiant du tag", …, "Autre": "…"}` |
 
 ## Côté visiteur
 

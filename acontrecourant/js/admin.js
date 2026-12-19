@@ -174,10 +174,12 @@ const reglagesResume = () => {
   const opts = (actuel) => '<option value="">Aucune</option>' + parPosition().map((q) => `<option value="${q.id}"${q.id === actuel ? ' selected' : ''}>${esc(q.label)}</option>`).join('');
   $('#results-summary-settings').innerHTML = `
     <div class="field"><label class="field-label" for="r-titre">Question qui sert de titre</label><select class="input" id="r-titre">${opts(questions.find((q) => q.is_email_title)?.id)}</select></div>
-    <div class="field"><label class="field-label" for="r-theme">Question qui sert de thématique</label><select class="input" id="r-theme">${opts(questions.find((q) => q.is_email_category)?.id)}</select></div>
-    <p class="field-help">Utilisées pour l’objet des e-mails et l’en-tête de chaque avis.</p>`;
+    <div class="field"><label class="field-label" for="r-theme">Question de la licence</label><select class="input" id="r-theme">${opts(questions.find((q) => q.is_email_category)?.id)}</select></div>
+    <div class="field"><label class="field-label" for="r-support">Question du support</label><select class="input" id="r-support">${opts(questions.find((q) => q.is_support)?.id)}</select></div>
+    <p class="field-help">Le titre et la licence font l’objet des e-mails et le titre des posts Discord ; la licence et le support donnent les tags du forum.</p>`;
   $('#r-titre').addEventListener('change', (e) => role('is_email_title', e.target.value));
   $('#r-theme').addEventListener('change', (e) => role('is_email_category', e.target.value));
+  $('#r-support').addEventListener('change', (e) => role('is_support', e.target.value));
 };
 
 // une seule question peut porter chaque rôle
@@ -296,13 +298,15 @@ const chargerDiscord = async () => {
   $('#d-webhook').value = '';
   $('#d-webhook').placeholder = webhook ? 'Enregistrée : colle une nouvelle adresse pour la changer' : 'https://discord.com/api/webhooks/…';
   $('#d-webhook-etat').textContent = webhook ? 'Une adresse est enregistrée. Gardée sur le serveur, jamais visible côté site public.' : 'Aucune adresse enregistrée : le bouton Publier ne marchera pas.';
-  const licence = questions.find((q) => q.is_email_category);
-  const noms = [...new Set([...(licence?.options || []).map((o) => o.label), 'Autre'])];
+  const licence = questions.find((q) => q.is_email_category), support = questions.find((q) => q.is_support);
+  const options = (q) => (q?.options || []).map((o) => o.label);
+  // une seule liste de tags : les licences (avec Autre pour celles tapées à la main), puis les supports
+  const noms = [...new Set([...options(licence).filter((n) => n.trim().toLowerCase() !== 'autre'), 'Autre', ...options(support)])];
   $('#d-tags').innerHTML = noms.map((n, i) => `<div class="field"><label class="field-label" for="d-tag-${i}">${esc(n)}</label><input class="input" id="d-tag-${i}" data-licence="${esc(n)}" inputmode="numeric" placeholder="Identifiant du tag" value="${esc(tags[n] || '')}"></div>`).join('');
   const titre = questions.find((q) => q.is_email_title);
   const lignes = [
     ['Titre', titre ? `${titre.label}${licence ? ` - ${licence.label}` : ''}` : 'Aucune question choisie'],
-    ['Tag', licence ? licence.label : 'Aucune question choisie : tag Autre'],
+    ['Tags', [licence ? `${licence.label} (Autre si la licence est tapée à la main)` : '', support ? support.label : ''].filter(Boolean).join(' + ') || 'Aucune question choisie : tag Autre'],
     ['Texte', 'Les autres réponses écrites, dans l’ordre des questions'],
     ['Signature', 'Aucune : l’avis reste anonyme'],
     ['Jamais', 'L’e-mail, les fichiers, les cases à cocher'],

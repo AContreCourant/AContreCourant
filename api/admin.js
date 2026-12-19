@@ -123,7 +123,7 @@ const publier = async (req, res, { id }) => {
 
   const [rs, rq] = await Promise.all([
     rest(`submissions?id=eq.${encodeURIComponent(id)}&select=*`),
-    rest('questions?select=id,label,type,position,is_email_title,is_email_category&order=position.asc'),
+    rest('questions?select=id,label,type,position,is_email_title,is_email_category,is_support&order=position.asc'),
   ]);
   const [s] = rs.ok ? await rs.json() : [];
   const qs = rq.ok ? await rq.json() : [];
@@ -133,11 +133,12 @@ const publier = async (req, res, { id }) => {
   // une case d'accord décochée (repris dans À Contre-Courant…) : on ne publie pas
   if (qs.some((q) => q.type === 'consent' && a[q.id] === false)) return res.status(403).json({ error: 'La personne n’a pas donné son accord' });
 
-  const titreQ = qs.find((q) => q.is_email_title), licenceQ = qs.find((q) => q.is_email_category);
+  const titreQ = qs.find((q) => q.is_email_title), licenceQ = qs.find((q) => q.is_email_category), supportQ = qs.find((q) => q.is_support);
+  // « Autre » précisé à la main arrive déjà remplacé par le texte libre (Pokémon…)
   const licence = texte(a[licenceQ?.id]);
   const titre = [texte(a[titreQ?.id]) || 'Avis à contre-courant', licence].filter(Boolean).join(' - ');
   // seulement les réponses écrites : ni l'e-mail, ni les fichiers, ni les cases
-  const blocs = qs.filter((q) => q !== titreQ && q !== licenceQ && ['short_text', 'long_text'].includes(q.type) && texte(a[q.id]))
+  const blocs = qs.filter((q) => ![titreQ, licenceQ, supportQ].includes(q) && ['short_text', 'long_text'].includes(q.type) && texte(a[q.id]))
     .map((q) => `↠ **${sansNumero(q.label)}**\n${aLaLigne('       ➥ ', texte(a[q.id]))}`);
   const fin = `\n\n${aLaLigne('━ ', 'Toi aussi, envoie ton avis : https://lanfey.fr/acontrecourant')}\n${PARCHEMIN}`;
   // les étoiles entre les questions sautent si le post dépasse les 2 000 caractères de Discord
@@ -146,16 +147,18 @@ const publier = async (req, res, { id }) => {
   const milieu = corpsAvec(`\n\n${ETOILES}\n\n`).length <= place ? corpsAvec(`\n\n${ETOILES}\n\n`) : coupe(corpsAvec('\n\n'), place);
   const post = `${PARCHEMIN}\n${milieu}${fin}`;
 
-  const cle = (t) => t.trim().toLowerCase();
-  const parLicence = Object.fromEntries(Object.entries(tags).map(([k, v]) => [cle(k), v]));
+  // un tag pour la licence (Autre si elle n'en a pas), plus un par support ; Discord en accepte 5
+  const cle = (t) => String(t).trim().toLowerCase();
+  const parNom = Object.fromEntries(Object.entries(tags).map(([k, v]) => [cle(k), v]));
+  const supports = [].concat(a[supportQ?.id] || []);
+  const choisis = [licence ? parNom[cle(licence)] || parNom.autre : null, ...supports.map((s) => parNom[cle(s)])];
+  const appliques = [...new Set(choisis.filter(Boolean))].slice(0, 5);
   // flags 4 plus bas : pas d'aperçu du lien lanfey.fr sous le post
-  const licences = [].concat(a[licenceQ?.id] || []).map(String);
-  const tag = licences.map((l) => parLicence[cle(l)]).find(Boolean) || parLicence.autre;
 
   const envoi = await fetch(`${webhook}?wait=true`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ thread_name: coupe(titre, 100), content: post, applied_tags: tag ? [tag] : [], allowed_mentions: { parse: [] }, flags: 4 }),
+    body: JSON.stringify({ thread_name: coupe(titre, 100), content: post, applied_tags: appliques, allowed_mentions: { parse: [] }, flags: 4 }),
   });
   if (!envoi.ok) return res.status(502).json({ error: `Discord ${envoi.status} : ${await envoi.text()}` });
   const message = await envoi.json();

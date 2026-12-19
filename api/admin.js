@@ -101,7 +101,7 @@ const publier = async (req, res, { id }) => {
   const titre = [texte(a[titreQ?.id]) || 'Avis à contre-courant', licence].filter(Boolean).join(' - ');
   // seulement les réponses écrites : ni l'e-mail, ni les fichiers, ni les cases
   const blocs = qs.filter((q) => q !== titreQ && q !== licenceQ && ['short_text', 'long_text'].includes(q.type) && texte(a[q.id]))
-    .map((q) => `↠ ${sansNumero(q.label)}\n${aLaLigne('       ➥ ', texte(a[q.id]))}`);
+    .map((q) => `↠ **${sansNumero(q.label)}**\n${aLaLigne('       ➥ ', texte(a[q.id]))}`);
   const fin = `\n\n${aLaLigne('━ ', 'Toi aussi, envoie ton avis : https://lanfey.fr/acontrecourant')}\n${PARCHEMIN}`;
   // les étoiles entre les questions sautent si le post dépasse les 2 000 caractères de Discord
   const corpsAvec = (sep) => blocs.join(sep);

@@ -44,6 +44,7 @@
       <button type="button" data-vue="questions">Questions</button>
       <button type="button" data-vue="legales">Pages légales</button>
       <button type="button" data-vue="pied">Pied de page</button>
+      <button type="button" data-vue="discord">Discord</button>
     </nav>
     <div class="menu-bas">
       <a href="/acontrecourant" target="_blank" rel="noopener">Voir le site</a>
@@ -182,6 +183,31 @@
         </div>
         <div class="btn-row"><button type="button" class="btn fin" data-legal-save="confidentialite">Enregistrer la politique</button></div>
       </div>
+    </section>
+
+    <section class="vue" data-vue="discord" hidden>
+      <h1>Discord</h1>
+      <p class="field-help">Où et comment les avis publiés arrivent sur le Galion.</p>
+      <div class="admin-card">
+        <h2>Forum avis-contre-courant</h2>
+        <div class="field">
+          <label class="field-label" for="d-webhook">Adresse du webhook</label>
+          <input class="input" id="d-webhook" type="password" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…">
+          <p class="field-help" id="d-webhook-etat">Gardée sur le serveur, jamais visible côté site public.</p>
+        </div>
+        <div class="btn-row"><button type="button" class="btn fin creux" id="d-verifier">Vérifier le webhook</button></div>
+      </div>
+      <div class="admin-card">
+        <h2>Licences et tags</h2>
+        <p class="field-help">La réponse à la question de thématique devient le tag du post. Colle l’identifiant de chaque tag : clic droit sur le tag dans Discord › Copier l’identifiant.</p>
+        <div id="d-tags" class="tags-grid"></div>
+      </div>
+      <div class="admin-card">
+        <h2>Contenu du post</h2>
+        <dl class="results-detail-list" id="d-contenu"></dl>
+        <p class="field-help">Le titre et la thématique se choisissent dans Résumé.</p>
+      </div>
+      <div class="btn-row"><button type="button" class="btn" id="save-discord-btn">Enregistrer les réglages Discord</button></div>
     </section>
 
     <section class="vue" data-vue="pied" hidden>

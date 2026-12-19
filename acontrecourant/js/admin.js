@@ -60,6 +60,7 @@ const montrer = (vue) => {
   $$('.vue').forEach((v) => { v.hidden = v.dataset.vue !== vue; });
   try { sessionStorage.setItem(VUE, vue); } catch (e) {}
   if (['resume', 'avis', 'recherche'].includes(vue) && !resultatsCharges) { resultatsCharges = true; chargerResultats(); }
+  if (vue === 'discord') chargerDiscord();
 };
 $$('.menu-admin [data-vue]').forEach((b) => b.addEventListener('click', () => { montrer(b.dataset.vue); $('.admin-main').scrollTo?.(0, 0); scrollTo(0, 0); }));
 
@@ -288,6 +289,36 @@ const detail = (s) => {
   $$('#results-table-wrap tr.selected').forEach((tr) => tr.classList.remove('selected'));
   $(`#results-table-wrap tr[data-id="${s.id}"]`)?.classList.add('selected');
 };
+
+// réglages Discord : le webhook part au serveur et n'en revient jamais
+const chargerDiscord = async () => {
+  const { webhook, tags } = await (await api('?resource=discord')).json();
+  $('#d-webhook').value = '';
+  $('#d-webhook').placeholder = webhook ? 'Enregistrée : colle une nouvelle adresse pour la changer' : 'https://discord.com/api/webhooks/…';
+  $('#d-webhook-etat').textContent = webhook ? 'Une adresse est enregistrée. Gardée sur le serveur, jamais visible côté site public.' : 'Aucune adresse enregistrée : le bouton Publier ne marchera pas.';
+  const licence = questions.find((q) => q.is_email_category);
+  const noms = [...new Set([...(licence?.options || []).map((o) => o.label), 'Autre'])];
+  $('#d-tags').innerHTML = noms.map((n, i) => `<div class="field"><label class="field-label" for="d-tag-${i}">${esc(n)}</label><input class="input" id="d-tag-${i}" data-licence="${esc(n)}" inputmode="numeric" placeholder="Identifiant du tag" value="${esc(tags[n] || '')}"></div>`).join('');
+  const titre = questions.find((q) => q.is_email_title);
+  const lignes = [
+    ['Titre', titre ? `${titre.label}${licence ? ` - ${licence.label}` : ''}` : 'Aucune question choisie'],
+    ['Tag', licence ? licence.label : 'Aucune question choisie : tag Autre'],
+    ['Texte', 'Les autres réponses écrites, dans l’ordre des questions'],
+    ['Signature', 'Aucune : l’avis reste anonyme'],
+    ['Jamais', 'L’e-mail, les fichiers, les cases à cocher'],
+  ];
+  $('#d-contenu').innerHTML = lignes.map(([t, d]) => `<div><dt>${t}</dt><dd>${esc(d)}</dd></div>`).join('');
+};
+$('#save-discord-btn').addEventListener('click', async () => {
+  const tags = Object.fromEntries($$('#d-tags [data-licence]').map((c) => [c.dataset.licence, c.value.trim()]).filter(([, v]) => v));
+  await enregistrer('?resource=discord', { webhook: $('#d-webhook').value.trim(), tags });
+  dire('Réglages Discord enregistrés.');
+  chargerDiscord();
+});
+$('#d-verifier').addEventListener('click', async () => {
+  const { nom } = await (await api('?resource=discord&action=verifier', { method: 'POST' })).json();
+  dire(`Webhook « ${nom} » joignable.`);
+});
 
 // publier dans le forum : deux clics, comme la suppression, car le post est public
 const publier = $('#results-publish');

@@ -57,6 +57,43 @@ const logo = async (req, res) => {
   relayer(res, await rest('site_content?key=eq.logo_url', { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ value: `${URL_SUPABASE}/storage/v1/object/public/site-assets/${nom}`, updated_at: maintenant() }) }));
 };
 
+// réglages Discord : enregistrés dans la table privée reglages, les variables Vercel servent de secours
+const WEBHOOK = /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
+const lireReglages = async () => {
+  const r = await rest('reglages?select=key,value');
+  const map = Object.fromEntries((r.ok ? await r.json() : []).map((x) => [x.key, x.value]));
+  let tags = map.forum_tags;
+  if (!tags || !Object.keys(tags).length) { try { tags = JSON.parse(process.env.FORUM_TAGS || '{}'); } catch (e) { tags = {}; } }
+  return { webhook: map.forum_webhook || process.env.DISCORD_WEBHOOK_FORUM || '', tags };
+};
+const ecrire = (key, value) => rest('reglages?on_conflict=key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ key, value, updated_at: maintenant() }) });
+
+const discord = async (req, res, { action }) => {
+  const { webhook, tags } = await lireReglages();
+  // l'adresse du webhook ne repart jamais vers le navigateur
+  if (req.method === 'GET') return res.json({ webhook: !!webhook, tags });
+  if (req.method === 'POST' && action === 'verifier') {
+    if (!webhook) return res.status(400).json({ error: 'Aucun webhook enregistré' });
+    const r = await fetch(webhook);
+    if (!r.ok) return res.status(502).json({ error: `Discord ${r.status}` });
+    const w = await r.json();
+    return res.json({ ok: true, nom: w.name });
+  }
+  if (req.method !== 'PUT') return res.status(405).end();
+  const c = corps(req);
+  if (c.webhook) {
+    if (!WEBHOOK.test(c.webhook.trim())) return res.status(400).json({ error: 'Adresse de webhook invalide' });
+    const r = await ecrire('forum_webhook', c.webhook.trim());
+    if (!r.ok) return relayer(res, r);
+  }
+  if (c.tags && typeof c.tags === 'object') {
+    const propres = Object.fromEntries(Object.entries(c.tags).filter(([, v]) => /^\d+$/.test(String(v).trim())).map(([k, v]) => [k, String(v).trim()]));
+    const r = await ecrire('forum_tags', propres);
+    if (!r.ok) return relayer(res, r);
+  }
+  res.json({ ok: true });
+};
+
 // publie un avis dans le forum avis-contre-courant par le webhook, une seule fois
 const texte = (v) => (Array.isArray(v) ? v.join(', ') : typeof v === 'string' ? v.trim() : '');
 const coupe = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
@@ -81,8 +118,8 @@ const sansNumero = (l) => l.replace(/^\s*\d+\s*(bis)?\s*[.)]\s*/i, '').trim();
 const publier = async (req, res, { id }) => {
   if (req.method !== 'POST') return res.status(405).end();
   if (!id) return res.status(400).json({ error: 'id manquant' });
-  const { DISCORD_WEBHOOK_FORUM, FORUM_TAGS } = process.env;
-  if (!DISCORD_WEBHOOK_FORUM) return res.status(500).json({ error: 'DISCORD_WEBHOOK_FORUM manquant' });
+  const { webhook, tags } = await lireReglages();
+  if (!webhook) return res.status(500).json({ error: 'Aucun webhook Discord enregistré' });
 
   const [rs, rq] = await Promise.all([
     rest(`submissions?id=eq.${encodeURIComponent(id)}&select=*`),
@@ -109,15 +146,13 @@ const publier = async (req, res, { id }) => {
   const milieu = corpsAvec(`\n\n${ETOILES}\n\n`).length <= place ? corpsAvec(`\n\n${ETOILES}\n\n`) : coupe(corpsAvec('\n\n'), place);
   const post = `${PARCHEMIN}\n${milieu}${fin}`;
 
-  let tags = {};
-  try { tags = JSON.parse(FORUM_TAGS || '{}'); } catch (e) {}
   const cle = (t) => t.trim().toLowerCase();
   const parLicence = Object.fromEntries(Object.entries(tags).map(([k, v]) => [cle(k), v]));
   // flags 4 plus bas : pas d'aperçu du lien lanfey.fr sous le post
   const licences = [].concat(a[licenceQ?.id] || []).map(String);
   const tag = licences.map((l) => parLicence[cle(l)]).find(Boolean) || parLicence.autre;
 
-  const envoi = await fetch(`${DISCORD_WEBHOOK_FORUM}?wait=true`, {
+  const envoi = await fetch(`${webhook}?wait=true`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ thread_name: coupe(titre, 100), content: post, applied_tags: tag ? [tag] : [], allowed_mentions: { parse: [] }, flags: 4 }),
@@ -128,7 +163,7 @@ const publier = async (req, res, { id }) => {
   relayer(res, await rest(`submissions?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ published_at: maintenant(), discord_thread_id: message.channel_id }) }));
 };
 
-const ROUTES = { questions, content: contenu, legal: legales, submissions: avis, logo, publish: publier };
+const ROUTES = { questions, content: contenu, legal: legales, submissions: avis, logo, publish: publier, discord };
 
 module.exports = async (req, res) => {
   if (!pret() || !process.env.SESSION_SECRET) return res.status(500).json({ error: 'Variables Supabase ou SESSION_SECRET manquantes' });

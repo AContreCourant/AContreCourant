@@ -54,6 +54,8 @@
 .color-field input { inline-size: 48px; block-size: 44px; padding: 3px; border: 1px solid var(--gray-9); border-radius: 10px; background: none; cursor: pointer; }
 .color-field span { display: grid; }
 .color-field small { color: var(--gray-11); }
+/* tags Discord : une colonne sur téléphone, plusieurs dès que la carte s'élargit */
+.tags-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: var(--space-s); }
 .logo-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
 .logo-preview { max-inline-size: 10rem; max-block-size: 4rem; }
 .legal-edit-title { font: 600 var(--step-1) var(--font); }

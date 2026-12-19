@@ -307,7 +307,7 @@ const chargerDiscord = async () => {
   const lignes = [
     ['Titre', titre ? `${titre.label}${licence ? ` - ${licence.label}` : ''}` : 'Aucune question choisie'],
     ['Tags', [licence ? `${licence.label} (Autre si la licence est tapée à la main)` : '', support ? support.label : ''].filter(Boolean).join(' + ') || 'Aucune question choisie : tag Autre'],
-    ['Texte', 'Les autres réponses écrites, dans l’ordre des questions'],
+    ['Texte', parPosition().filter((q) => ![titre, licence, support].includes(q) && ['short_text', 'long_text'].includes(q.type) && q.in_post !== false).map((q) => q.label).join('\n') || 'Aucune question cochée « Dans le post Discord »'],
     ['Signature', 'Aucune : l’avis reste anonyme'],
     ['Jamais', 'L’e-mail, les fichiers, les cases à cocher'],
   ];
@@ -438,6 +438,7 @@ const ligne = (q, i) => {
   f('.q-options').value = (q.options || []).map((o) => o.label).join('\n');
   f('.q-required').checked = !!q.required;
   f('.q-active').checked = q.active !== false;
+  f('.q-in-post').checked = q.in_post !== false;
   const optionsVisibles = () => { opts.hidden = !CHOIX.includes(type.value); };
   optionsVisibles();
   type.addEventListener('change', optionsVisibles);
@@ -469,6 +470,7 @@ const ligne = (q, i) => {
       type: type.value,
       required: f('.q-required').checked,
       active: f('.q-active').checked,
+      in_post: f('.q-in-post').checked,
       options: f('.q-options').value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => ({ label: l, value: l })),
     };
     if (!corps.label) { dire('Donne d’abord un intitulé à la question.', true); f('.q-label').focus(); return; }

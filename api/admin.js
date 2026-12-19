@@ -123,7 +123,7 @@ const publier = async (req, res, { id }) => {
 
   const [rs, rq] = await Promise.all([
     rest(`submissions?id=eq.${encodeURIComponent(id)}&select=*`),
-    rest('questions?select=id,label,type,position,is_email_title,is_email_category,is_support&order=position.asc'),
+    rest('questions?select=id,label,type,position,is_email_title,is_email_category,is_support,in_post&order=position.asc'),
   ]);
   const [s] = rs.ok ? await rs.json() : [];
   const qs = rq.ok ? await rq.json() : [];
@@ -137,8 +137,8 @@ const publier = async (req, res, { id }) => {
   // « Autre » précisé à la main arrive déjà remplacé par le texte libre (Pokémon…)
   const licence = texte(a[licenceQ?.id]);
   const titre = [texte(a[titreQ?.id]) || 'Avis à contre-courant', licence].filter(Boolean).join(' - ');
-  // seulement les réponses écrites : ni l'e-mail, ni les fichiers, ni les cases
-  const blocs = qs.filter((q) => ![titreQ, licenceQ, supportQ].includes(q) && ['short_text', 'long_text'].includes(q.type) && texte(a[q.id]))
+  // seulement les réponses écrites cochées « Dans le post Discord » : ni l'e-mail, ni les fichiers, ni les cases
+  const blocs = qs.filter((q) => ![titreQ, licenceQ, supportQ].includes(q) && ['short_text', 'long_text'].includes(q.type) && q.in_post !== false && texte(a[q.id]))
     .map((q) => `↠ **${sansNumero(q.label)}**\n${aLaLigne('       ➥ ', texte(a[q.id]))}`);
   const fin = `\n\n${aLaLigne('━ ', 'Toi aussi, envoie ton avis : https://lanfey.fr/acontrecourant')}\n${PARCHEMIN}`;
   // les étoiles entre les questions sautent si le post dépasse les 2 000 caractères de Discord

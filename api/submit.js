@@ -1,6 +1,7 @@
-// enregistre un avis, puis prévient par e-mail si Resend est configuré.
-// les pièces jointes, elles, partent directement du navigateur vers le bucket attachments
+// contrôle et enregistre un avis, puis prévient par e-mail si Resend est configuré.
+// les pièces jointes partent du navigateur vers le bucket attachments, avec une adresse donnée par upload.js
 const { rest, pret } = require('./_lib/supabase');
+const { depasse } = require('./_lib/limite');
 
 const texte = (v) => (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length) ? '—' : Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? 'Oui' : 'Non') : String(v));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,6 +10,34 @@ const html = (v) => {
   if (estLien(v)) return `<a href="${esc(v)}">Voir le fichier</a>`;
   if (Array.isArray(v) && v.length && v.every(estLien)) return v.map((x, i) => `<a href="${esc(x)}">Fichier ${i + 1}</a>`).join(', ');
   return esc(texte(v)).replace(/\n/g, '<br>');
+};
+
+// ce que chaque type de question accepte ; les mêmes longueurs sont posées sur les champs dans main.js
+const LONGUEURS = { short_text: 500, long_text: 10000, email: 254 };
+const estAutre = (o) => (o?.label || '').trim().toLowerCase() === 'autre';
+const choix = (q, v) => typeof v === 'string' && v.length <= 500 && (q.options || []).some((o) => o.value === v || estAutre(o));
+const accepte = (q, v) => {
+  if (q.type === 'consent') return typeof v === 'boolean';
+  if (q.type === 'checkbox') return Array.isArray(v) && v.length <= 50 && v.every((x) => choix(q, x));
+  if (q.type === 'file') return Array.isArray(v) && v.length <= 10 && v.every((x) => estLien(x) && x.length <= 2000);
+  if (q.type === 'select' || q.type === 'radio') return choix(q, v);
+  if (typeof v !== 'string' || v.length > (LONGUEURS[q.type] || 500)) return false;
+  return q.type !== 'email' || /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v);
+};
+const vide = (v) => v === undefined || v === null || v === false || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
+
+// ne garde que les questions du formulaire ; renvoie null si une réponse ne va pas
+const controler = (qs, brut) => {
+  const propres = {};
+  for (const q of qs) {
+    const v = Object.hasOwn(brut, q.id) ? brut[q.id] : undefined;
+    if (vide(v)) {
+      if (q.required) return null;
+      propres[q.id] = q.type === 'consent' ? false : q.type === 'checkbox' ? [] : q.type === 'file' ? null : '';
+    } else if (accepte(q, v)) propres[q.id] = v;
+    else return null;
+  }
+  return propres;
 };
 
 const prevenir = async (answers, avis) => {
@@ -39,11 +68,20 @@ const prevenir = async (answers, avis) => {
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).end();
   if (!pret()) return res.status(500).json({ error: 'SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY manquant' });
-  const answers = req.body?.answers;
-  if (!answers || typeof answers !== 'object' || Array.isArray(answers)) return res.status(400).json({ error: 'answers manquant' });
+  const brut = req.body?.answers;
+  if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return res.status(400).json({ error: 'answers manquant' });
+
+  // un compteur en panne ne doit pas faire perdre un avis
+  const trop = await depasse(req, 'submit', 10, 60).catch((e) => { console.error('Envoi :', e.message); return false; });
+  if (trop) return res.status(429).json({ error: 'Tu as envoyé beaucoup d’avis d’un coup. Réessaie dans une heure : tes réponses sont toujours là.' });
+
+  const rq = await rest('questions?select=id,type,options,required&active=eq.true');
+  if (!rq.ok) return res.status(502).json({ error: 'Questions illisibles' });
+  const answers = controler(await rq.json(), brut);
+  if (!answers) return res.status(400).json({ error: 'Une réponse manque ou n’est pas valable. Recharge la page et vérifie : tes textes sont gardés.' });
 
   const r = await rest('submissions', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ answers }) });
-  if (!r.ok) return res.status(r.status).json({ error: await r.text() });
+  if (!r.ok) { console.error('Avis non enregistré :', await r.text()); return res.status(502).json({ error: 'Avis non enregistré' }); }
   const [avis] = await r.json();
 
   // l'avis est déjà enregistré : un e-mail raté ne doit pas faire échouer l'envoi

@@ -1,4 +1,4 @@
-// tout passe par la fonction admin-api : aucune clé privilégiée côté navigateur
+// tout passe par /api/admin : aucune clé privilégiée côté navigateur
 const API = '/api/admin';
 const LOGIN = '/api/login';
 const JETON = 'admin_session_token';
@@ -6,7 +6,7 @@ const VUE = 'acc-admin-vue';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const esc = (s) => { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pluriel = (n, mot, pl = mot + 's') => `${n} ${n > 1 ? pl : mot}`;
 const CHOIX = ['select', 'radio', 'checkbox'];
 const TEXTE = ['short_text', 'long_text', 'email'];
@@ -48,7 +48,7 @@ $('#login-form').addEventListener('submit', async (e) => {
   const erreur = $('#login-error');
   erreur.hidden = true;
   const res = await fetch(LOGIN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('#admin-password').value }) });
-  if (!res.ok) { erreur.textContent = 'Ce n’est pas le bon mot de passe.'; erreur.hidden = false; $('#admin-password').select(); return; }
+  if (!res.ok) { erreur.textContent = [429, 503].includes(res.status) ? (await res.json()).error : 'Ce n’est pas le bon mot de passe.'; erreur.hidden = false; $('#admin-password').select(); return; }
   sessionStorage.setItem(JETON, (await res.json()).token);
   ouvrir();
 });
@@ -260,7 +260,7 @@ const remplirControles = () => {
   sel.innerHTML = '<option value="">Choisir une réponse…</option>' + avis.map((s, i) => { const t = titreDe(s); return `<option value="${i}">${esc(t ? `${t} · ${date(s)}` : date(s))}</option>`; }).join('');
   sel.onchange = () => choisir(avis[sel.value], false);
   const ids = [...new Set(avis.flatMap((s) => Object.keys(s.answers || {})))].sort((a, b) => position(a) - position(b));
-  $('#results-filter-question').innerHTML = '<option value="">Toutes les questions</option>' + ids.map((id) => `<option value="${id}">${esc(libelle(id))}</option>`).join('');
+  $('#results-filter-question').innerHTML = '<option value="">Toutes les questions</option>' + ids.map((id) => `<option value="${esc(id)}">${esc(libelle(id))}</option>`).join('');
   $('#results-filter-question').value = filtre.q;
   pastilles();
   placer(null);
@@ -285,7 +285,7 @@ const detail = (s) => {
   $('#results-detail-title').textContent = titreDe(s) || 'Avis sans titre';
   $('#results-detail-date').textContent = date(s);
   tete.hidden = false;
-  boutonPublier(s);
+  boutonPublier(s); boutonSupprimer();
   const ids = Object.keys(s.answers || {}).sort((a, b) => position(a) - position(b));
   vue.innerHTML = `<dl class="results-detail-list">${ids.map((id) => `<div><dt>${esc(libelle(id))}</dt><dd>${formater(s.answers[id])}</dd></div>`).join('')}</dl>`;
   $$('#results-table-wrap tr.selected').forEach((tr) => tr.classList.remove('selected'));
@@ -351,6 +351,32 @@ publier.addEventListener('click', async () => {
   if (courant === s) boutonPublier(s);
 });
 
+// supprimer un avis : définitif, donc deux clics aussi
+const supprimer = $('#results-delete');
+let suppression = 0;
+const boutonSupprimer = () => {
+  clearTimeout(suppression); suppression = 0;
+  supprimer.disabled = false; supprimer.classList.remove('confirmer');
+  supprimer.textContent = 'Supprimer l’avis';
+};
+supprimer.addEventListener('click', async () => {
+  const s = courant;
+  if (!s) return;
+  if (!suppression) {
+    supprimer.classList.add('confirmer'); supprimer.textContent = 'Supprimer pour toujours ? Clique encore';
+    suppression = setTimeout(boutonSupprimer, 3000);
+    return;
+  }
+  clearTimeout(suppression);
+  supprimer.disabled = true; supprimer.textContent = 'Suppression…';
+  try { await api(`?resource=submissions&id=${s.id}`, { method: 'DELETE' }); } catch (e) { if (courant === s) boutonSupprimer(); return; }
+  const suivant = courant === s ? avis[avis.indexOf(s) + 1] || avis[avis.indexOf(s) - 1] : courant;
+  avis = avis.filter((x) => x !== s);
+  remplirControles(); afficherTableau(); afficherResume();
+  choisir(suivant, false);
+  dire(s.published_at ? 'Avis supprimé. Son post reste dans le forum Discord.' : 'Avis supprimé.');
+});
+
 const choisir = (s, basculer = true) => {
   const i = avis.indexOf(s);
   $('#results-detail-select').value = i === -1 ? '' : String(i);
@@ -398,7 +424,7 @@ const afficherTableau = () => {
   const fleche = (c) => (tri.col === c ? (tri.sens === 'asc' ? ' ▲' : ' ▼') : '');
   const aria = (c) => (tri.col === c ? ` aria-sort="${tri.sens === 'asc' ? 'ascending' : 'descending'}"` : '');
   zone.innerHTML = `<div class="results-table-scroll"><table class="results-table">
-    <thead><tr><th${aria('created_at')}><button type="button" data-sort="created_at">Reçu le${fleche('created_at')}</button></th>${cols.map((id) => `<th${aria(id)}><button type="button" data-sort="${id}">${esc(libelle(id))}${fleche(id)}</button></th>`).join('')}</tr></thead>
+    <thead><tr><th${aria('created_at')}><button type="button" data-sort="created_at">Reçu le${fleche('created_at')}</button></th>${cols.map((id) => `<th${aria(id)}><button type="button" data-sort="${esc(id)}">${esc(libelle(id))}${fleche(id)}</button></th>`).join('')}</tr></thead>
     <tbody>${lignes.map((s) => `<tr data-id="${s.id}" tabindex="0"><td>${date(s)}</td>${cols.map((id) => `<td title="${esc(brut(s.answers?.[id]))}">${formater(s.answers?.[id])}</td>`).join('')}</tr>`).join('')}</tbody>
   </table></div>`;
   $$('th button', zone).forEach((b) => b.addEventListener('click', () => {

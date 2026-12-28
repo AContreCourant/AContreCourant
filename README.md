@@ -25,14 +25,15 @@ acontrecourant/                le site, servi sous /acontrecourant (la racine y 
   js/apply-colors.js           applique les deux couleurs choisies dans l'admin
   js/config.js                 URL et clé publique Supabase
 
-api/submit.js       enregistre un avis et prévient par e-mail
+api/submit.js       contrôle un avis, l'enregistre et prévient par e-mail
+api/upload.js       donne l'adresse d'envoi d'une pièce jointe
 api/login.js        vérifie le mot de passe de l'admin, rend un jeton valable 12 h
-api/admin.js        tout ce que fait l'admin (questions, contenu, logo, pages légales, avis)
+api/admin.js        tout ce que fait l'admin (questions, contenu, logo, pages légales, avis, Discord)
 api/keepalive.js    réveil quotidien de Supabase, lancé par Vercel
 api/_lib/           le code partagé (les fichiers en _ ne deviennent pas des routes)
 
 vercel.json         adresses propres, redirection vers /acontrecourant, tâche quotidienne
-supabase/           migrations à lancer une fois dans le SQL Editor
+supabase/           migrations à lancer une fois dans le SQL Editor (la 12 avant la mise en ligne, la 13 après)
 ```
 
 ## Variables d'environnement (Vercel)
@@ -58,6 +59,8 @@ supabase/           migrations à lancer une fois dans le SQL Editor
 ## Côté admin
 
 Le menu de gauche mène au résumé, aux avis un par un (flèches du clavier pour passer de l'un à l'autre), à la recherche, puis à l'édition du contenu, des questions, des pages légales et du pied de page.
+
+Un avis se supprime depuis « Une par une », en deux clics : ses fichiers partent avec lui, son post Discord reste.
 
 Une option nommée « Autre » dans une question à choix ouvre un champ libre ; ce qui y est tapé remplace « Autre » dans la réponse. Dans le résumé, on choisit quelle question sert de titre et de thématique : c'est ce qui donne l'objet des e-mails.
 

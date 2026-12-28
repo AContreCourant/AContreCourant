@@ -3,6 +3,9 @@ import { applyColorMap } from './apply-colors.js';
 import { entree, reduced, doux } from './mouvement.js';
 
 const ENVOI = '/api/submit';
+const FICHIER = '/api/upload';
+const LONGUEURS = { short_text: 500, long_text: 10000, email: 254 };
+const PIECES = 10, POIDS = 50 * 1024 * 1024;
 const BROUILLON = 'acc-brouillon';
 const OUT = 'cubic-bezier(.16, 1, .3, 1)';
 
@@ -43,9 +46,9 @@ const decrit = (champ, q) => { if (q.help_text) champ.setAttribute('aria-describ
 
 const saisie = (q) => {
   const id = `q-${q.id}`;
-  if (q.type === 'long_text') return decrit(el('textarea', { className: 'saisie', id, name: q.id, rows: 5 }), q);
+  if (q.type === 'long_text') return decrit(el('textarea', { className: 'saisie', id, name: q.id, rows: 5, maxLength: LONGUEURS.long_text }), q);
   // le navigateur accepte « nom@exemple » sans extension : on exige un point après l'arobase
-  if (q.type === 'email') return decrit(el('input', { className: 'saisie', id, name: q.id, type: 'email', autocomplete: 'email', inputMode: 'email', placeholder: 'nom@exemple.com', pattern: '[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}' }), q);
+  if (q.type === 'email') return decrit(el('input', { className: 'saisie', id, name: q.id, type: 'email', maxLength: LONGUEURS.email, autocomplete: 'email', inputMode: 'email', placeholder: 'nom@exemple.com', pattern: '[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}' }), q);
   if (q.type === 'select') {
     const s = decrit(el('select', { className: 'saisie', id, name: q.id }, el('option', { value: '', textContent: 'Choisis…' })), q);
     (q.options || []).forEach((o) => s.append(el('option', { value: o.value, textContent: o.label })));
@@ -59,13 +62,13 @@ const saisie = (q) => {
     return [liste, oA ? autre(q, () => !!liste.querySelector(`input[value="${CSS.escape(oA.value)}"]:checked`), liste) : null];
   }
   if (q.type === 'file') return depot(q);
-  return decrit(el('input', { className: 'saisie', id, name: q.id, type: 'text', autocomplete: 'off' }), q);
+  return decrit(el('input', { className: 'saisie', id, name: q.id, type: 'text', maxLength: LONGUEURS.short_text, autocomplete: 'off' }), q);
 };
 
 // option « Autre » : un petit champ libre apparaît quand elle est choisie
 const autre = (q, choisie, source) => {
   if (!(q.options || []).some(estAutre)) return null;
-  const champ = el('input', { className: 'saisie autre', id: `q-${q.id}-autre`, type: 'text', placeholder: 'Précise…', hidden: true });
+  const champ = el('input', { className: 'saisie autre', id: `q-${q.id}-autre`, type: 'text', placeholder: 'Précise…', maxLength: 200, hidden: true });
   champ.setAttribute('aria-label', `${q.label} : précise`);
   source.addEventListener('change', () => {
     const on = choisie(), etait = !champ.hidden;
@@ -81,9 +84,9 @@ const depot = (q) => {
   pieces.set(q.id, etat);
   const input = el('input', { type: 'file', id: `q-${q.id}`, multiple: true, accept: 'image/*,video/*' });
   decrit(input, q);
-  const zone = el('label', { className: 'depot-zone', htmlFor: input.id }, el('strong', { textContent: 'Glisse tes fichiers ici, ou clique pour choisir' }), el('span', { textContent: 'Images, captures, vidéos' }));
+  const zone = el('label', { className: 'depot-zone', htmlFor: input.id }, el('strong', { textContent: 'Glisse tes fichiers ici, ou clique pour choisir' }), el('span', { textContent: 'Images, captures, vidéos : 50 Mo par fichier' }));
   const liste = el('ul', { className: 'pieces' });
-  const lien = el('input', { className: 'saisie', type: 'url', inputMode: 'url', placeholder: '…ou colle un lien : TikTok, YouTube, X, article…' });
+  const lien = el('input', { className: 'saisie', type: 'url', maxLength: 1990, inputMode: 'url', placeholder: '…ou colle un lien : TikTok, YouTube, X, article…' });
   lien.setAttribute('aria-label', 'Lien à ajouter');
   const ajouter = el('button', { type: 'button', className: 'btn fin creux', textContent: 'Ajouter le lien' });
   const boite = el('div', { className: 'depot' }, input, zone, liste, el('div', { className: 'lien' }, lien, ajouter));
@@ -97,11 +100,25 @@ const depot = (q) => {
       return el('li', {}, el('span', { className: 'nom', textContent: nom }), el('small', { textContent: info }), retirer);
     }));
   };
-  const prendre = (files) => { etat.fichiers.push(...[...files].filter((f) => !etat.fichiers.some((g) => g.name === f.name && g.size === f.size))); afficher(); changement(); };
+  const plein = () => etat.fichiers.length + etat.liens.length >= PIECES;
+  const prendre = (files) => {
+    let refus = '';
+    effacerErreur(boiteDe(q));
+    for (const f of files) {
+      if (etat.fichiers.some((g) => g.name === f.name && g.size === f.size)) continue;
+      if (!/^(image|video)\//.test(f.type)) refus = `« ${f.name} » n’est ni une image ni une vidéo.`;
+      else if (!f.size || f.size > POIDS) refus = `« ${f.name} » est vide ou dépasse 50 Mo.`;
+      else if (plein()) refus = `${PIECES} fichiers et liens au maximum.`;
+      else etat.fichiers.push(f);
+    }
+    afficher(); changement();
+    if (refus) signaler(q, refus);
+  };
   input.addEventListener('change', () => { prendre(input.files); input.value = ''; });
   const poser = () => {
     let v = lien.value.trim();
     if (!v) return;
+    if (plein()) { signaler(q, `${PIECES} fichiers et liens au maximum.`); return; }
     if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
     etat.liens.push(v); lien.value = ''; afficher(); changement();
   };
@@ -285,7 +302,8 @@ addEventListener('scroll', () => { if (!rafSuite) rafSuite = requestAnimationFra
 
 const changement = (e) => {
   const boite = e?.target?.closest?.('.question.erreur, .accord.erreur');
-  if (boite) effacerErreur(boite);
+  // le champ fichier gère lui-même ses messages, dans prendre()
+  if (boite && e.target.type !== 'file') effacerErreur(boite);
   progression(); sauver();
 };
 
@@ -295,11 +313,19 @@ const valeurAutre = (q, v) => {
   if (!oA || !libre) return v;
   return Array.isArray(v) ? v.map((x) => (x === oA.value ? libre : x)) : v === oA.value ? libre : v;
 };
+// envoie du JSON ; si le serveur refuse, son explication est montrée à la personne
+const poster = async (chemin, corps) => {
+  const res = await fetch(chemin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+  if (res.ok) return res.json();
+  const err = new Error(res.status);
+  if ([400, 429, 503].includes(res.status)) err.explication = (await res.json().catch(() => ({}))).error;
+  throw err;
+};
 const televerser = async (file) => {
-  const nom = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-  const { error } = await supabase.storage.from('attachments').upload(nom, file);
+  const { chemin, token } = await poster(FICHIER, { nom: file.name, type: file.type, taille: file.size });
+  const { error } = await supabase.storage.from('attachments').uploadToSignedUrl(chemin, token, file);
   if (error) throw error;
-  return supabase.storage.from('attachments').getPublicUrl(nom).data.publicUrl;
+  return supabase.storage.from('attachments').getPublicUrl(chemin).data.publicUrl;
 };
 const reponses = async () => {
   const r = {};
@@ -328,13 +354,12 @@ form.addEventListener('submit', async (e) => {
   bouton.querySelectorAll('span').forEach((s, k) => s.classList.toggle('on', k === 1));
   try {
     const answers = await reponses();
-    const res = await fetch(ENVOI, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers }) });
-    if (!res.ok) throw new Error(res.status);
+    await poster(ENVOI, { answers });
     const titreQ = questions.find((q) => q.is_email_title) || questions.find((q) => q.type === 'short_text');
     try { localStorage.removeItem(BROUILLON); } catch (err) {}
     await partir(titreQ ? String(answers[titreQ.id] || '') : '');
   } catch (err) {
-    etat.textContent = 'L’envoi n’a pas abouti. Vérifie ta connexion et réessaie : tes réponses sont toujours là.';
+    etat.textContent = err.explication || 'L’envoi n’a pas abouti. Vérifie ta connexion et réessaie : tes réponses sont toujours là.';
   }
   bouton.disabled = false;
   bouton.querySelectorAll('span').forEach((s, k) => s.classList.toggle('on', k === 0));

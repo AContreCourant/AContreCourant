@@ -40,7 +40,25 @@ const legales = async (req, res, { slug }) => {
   relayer(res, await rest(`legal_pages?slug=eq.${encodeURIComponent(slug)}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ title, content, updated_at: maintenant() }) }));
 };
 
-const avis = async (req, res) => {
+// supprime un avis et ses fichiers ; les fichiers d'abord, pour pouvoir recommencer si ça échoue
+const supprimerAvis = async (req, res, { id }) => {
+  if (!id) return res.status(400).json({ error: 'id manquant' });
+  const cible = `submissions?id=eq.${encodeURIComponent(id)}`;
+  const r = await rest(`${cible}&select=answers`);
+  if (!r.ok) return relayer(res, r);
+  const [s] = await r.json();
+  if (!s) return res.status(404).json({ error: 'Avis introuvable' });
+  const base = `${URL_SUPABASE}/storage/v1/object/public/attachments/`;
+  const fichiers = Object.values(s.answers || {}).flat().filter((v) => typeof v === 'string' && v.startsWith(base)).map((v) => v.slice(base.length)).filter((n) => /^[\w.-]+$/.test(n));
+  if (fichiers.length) {
+    const f = await stockage('object/attachments', { method: 'DELETE', body: JSON.stringify({ prefixes: fichiers }) });
+    if (!f.ok) return res.status(502).json({ error: 'Fichiers non supprimés' });
+  }
+  relayer(res, await rest(cible, { method: 'DELETE' }));
+};
+
+const avis = async (req, res, params) => {
+  if (req.method === 'DELETE') return supprimerAvis(req, res, params);
   if (req.method !== 'GET') return res.status(405).end();
   relayer(res, await rest('submissions?select=*&order=created_at.desc'));
 };
@@ -113,6 +131,8 @@ const aLaLigne = (debut, t) => t.split('\n').map((ligne, i) => {
   out.push(cur);
   return out.join('\n');
 }).join('\n');
+// le texte d'un visiteur s'affiche tel quel : ni lien masqué, ni titre, ni gras ; les adresses restent intactes
+const sansMarkdown = (t) => t.split(/(https?:\/\/\S+)/).map((m, i) => (i % 2 ? m : m.replace(/[\\*_~`|<>#[\]]/g, '\\$&').replace(/(^|\s)([-+])(?=\s)/g, '$1\\$2'))).join('');
 const sansNumero = (l) => l.replace(/^\s*\d+\s*(bis)?\s*[.)]\s*/i, '').trim();
 
 const publier = async (req, res, { id }) => {
@@ -139,7 +159,7 @@ const publier = async (req, res, { id }) => {
   const titre = [texte(a[titreQ?.id]) || 'Avis à contre-courant', licence].filter(Boolean).join(' - ');
   // seulement les réponses écrites cochées « Dans le post Discord » : ni l'e-mail, ni les fichiers, ni les cases
   const blocs = qs.filter((q) => ![titreQ, licenceQ, supportQ].includes(q) && ['short_text', 'long_text'].includes(q.type) && q.in_post !== false && texte(a[q.id]))
-    .map((q) => `↠ **${sansNumero(q.label)}**\n${aLaLigne('       ➥ ', texte(a[q.id]))}`);
+    .map((q) => `↠ **${sansNumero(q.label)}**\n${aLaLigne('       ➥ ', sansMarkdown(texte(a[q.id])))}`);
   const fin = `\n\n${aLaLigne('━ ', 'Toi aussi, envoie ton avis : https://lanfey.fr/acontrecourant')}\n${PARCHEMIN}`;
   // les étoiles entre les questions sautent si le post dépasse les 2 000 caractères de Discord
   const corpsAvec = (sep) => blocs.join(sep);

@@ -322,8 +322,9 @@ const poster = async (chemin, corps) => {
   throw err;
 };
 const televerser = async (file) => {
-  const { chemin, token } = await poster(FICHIER, { nom: file.name, type: file.type, taille: file.size });
-  const { error } = await supabase.storage.from('attachments').uploadToSignedUrl(chemin, token, file);
+  const { chemin, token } = await poster(FICHIER, { type: file.type, taille: file.size });
+  // slice garde le contenu et le type, mais pas le nom
+  const { error } = await supabase.storage.from('attachments').uploadToSignedUrl(chemin, token, file.slice(0, file.size, file.type));
   if (error) throw error;
   return supabase.storage.from('attachments').getPublicUrl(chemin).data.publicUrl;
 };

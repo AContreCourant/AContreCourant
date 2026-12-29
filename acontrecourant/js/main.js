@@ -365,8 +365,8 @@ const reponses = async (avecFichiers = true) => {
     else if (q.type === 'radio') r[q.id] = valeurAutre(q, form.querySelector(`input[name="${CSS.escape(q.id)}"]:checked`)?.value || '');
     else if (q.type === 'select') r[q.id] = valeurAutre(q, form.elements[q.id]?.value || '');
     else if (q.type === 'file') {
-      if (!avecFichiers) continue;
       const p = pieces.get(q.id), urls = [];
+      if (!avecFichiers) { r[q.id] = p.liens; continue; }
       // un fichier déjà parti ne repart pas quand on réessaie
       for (const f of p.fichiers) urls.push(f.enLigne ||= await televerser(f));
       r[q.id] = urls.length || p.liens.length ? [...urls, ...p.liens] : null;
@@ -388,7 +388,7 @@ form.addEventListener('submit', async (e) => {
   window.accBulles?.(b.left + b.width / 2, b.top + b.height / 2, { n: 22, force: 1.2 });
   bouton.querySelectorAll('span').forEach((s, k) => s.classList.toggle('on', k === 1));
   try {
-    // les textes sont contrôlés d'abord : un avis refusé n'envoie aucun fichier
+    // les textes et les liens sont contrôlés d'abord : un avis refusé n'envoie aucun fichier
     if ([...pieces.values()].some((p) => p.fichiers.length)) await poster(ENVOI, { answers: await reponses(false), verifier: true });
     const answers = await reponses();
     await poster(ENVOI, { answers });

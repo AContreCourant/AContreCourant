@@ -3,6 +3,7 @@
 const { rest, pret } = require('./_lib/supabase');
 const { depasse } = require('./_lib/limite');
 const { contientInterdit } = require('./_lib/mots');
+const { contientSiteAdulte } = require('./_lib/liens');
 
 const texte = (v) => (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length) ? '—' : Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? 'Oui' : 'Non') : String(v));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -85,7 +86,7 @@ module.exports = async (req, res) => {
   const brut = req.body?.answers;
   if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return res.status(400).json({ error: 'answers manquant' });
 
-  // avant d'envoyer ses fichiers, le navigateur fait contrôler les textes : rien n'est enregistré
+  // avant d'envoyer ses fichiers, le navigateur fait contrôler les textes et les liens : rien n'est enregistré
   const essai = req.body.verifier === true;
 
   // un compteur en panne ne doit pas faire perdre un avis
@@ -94,13 +95,17 @@ module.exports = async (req, res) => {
 
   const rq = await rest('questions?select=id,type,options,required&active=eq.true');
   if (!rq.ok) return res.status(502).json({ error: 'Questions illisibles' });
-  const qs = (await rq.json()).filter((q) => !essai || q.type !== 'file');
+  const qs = (await rq.json()).map((q) => (essai && q.type === 'file' ? { ...q, required: false } : q));
   const answers = controler(qs, brut);
   if (!answers) return res.status(400).json({ error: 'Une réponse manque ou n’est pas valable. Recharge la page et vérifie : tes textes sont gardés.' });
 
   // liste illisible : l'avis passe quand même, il sera relu avant toute publication
   const interdits = await lireInterdits().catch((e) => { console.error('Mots interdits :', e.message); return []; });
   if (contientInterdit(textesLibres(qs, answers), interdits)) return res.status(400).json({ error: 'Ton avis ne peut pas être envoyé en l’état. Reformule tes réponses et réessaie : elles sont toujours là.' });
+  // l'e-mail n'est pas un lien, et les fichiers déjà envoyés sont chez nous
+  const chezNous = `${process.env.SUPABASE_URL}/`;
+  const aVoir = qs.filter((q) => q.type !== 'email').flatMap((q) => (q.type === 'file' ? answers[q.id] || [] : textesLibres([q], answers))).filter((v) => !v.startsWith(chezNous));
+  if (await contientSiteAdulte(aVoir)) return res.status(400).json({ error: 'Un de tes liens mène vers un site qui n’est pas accepté ici. Retire-le et réessaie : tes réponses sont toujours là.' });
   if (essai) return res.json({ ok: true });
 
   const r = await rest('submissions', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ answers }) });

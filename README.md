@@ -39,7 +39,8 @@ admin/                         l'admin de tout le site, protégé par mot de pas
   maelstorm.html               /admin/maelstorm
   css/admin.css                le menu commun et la page maëlstorm
   js/commun.js                 session, appels à l'API, icônes
-  js/accueil.js, js/maelstorm.js
+  maelstorm/connexion.html     retour de TikTok après l'autorisation
+  js/accueil.js, js/maelstorm.js, js/connexion.js
 
 api/submit.js       contrôle un avis (réponses, mots interdits, liens), l'enregistre et prévient par e-mail
 api/upload.js       donne l'adresse d'envoi d'une image
@@ -50,10 +51,11 @@ api/_lib/           le code partagé (les fichiers en _ ne deviennent pas des ro
 
 api/maelstorm/passage.js       cherche les nouveautés et les poste, appelée par cron-job.org
 api/maelstorm/admin.js         tout ce que fait la page maëlstorm
-api/maelstorm/_lib/            une plateforme par fichier (youtube.js, twitch.js), Discord, réglages, envois
+api/maelstorm/_lib/            une plateforme par fichier (youtube.js, twitch.js, tiktok.js), Discord, réglages, envois,
+                               comptes.js (jetons) et liens.js (retrouve la même vidéo ailleurs)
 
 vercel.json         adresses propres, redirections, noindex de l'admin, tâche quotidienne
-supabase/           migrations à lancer une fois dans le SQL Editor (la 12, la 14 et la 15 avant la mise en ligne, la 13 après)
+supabase/           migrations à lancer une fois dans le SQL Editor (la 12, la 14, la 15 et la 16 avant la mise en ligne, la 13 après)
 ```
 
 ## Variables d'environnement (Vercel)
@@ -66,6 +68,7 @@ supabase/           migrations à lancer une fois dans le SQL Editor (la 12, la 
 | `SESSION_SECRET` | longue chaîne au hasard qui signe les sessions |
 | `CRON_SECRET` | longue chaîne au hasard, protège le réveil quotidien et le passage de maëlstorm |
 | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | pour maëlstorm : une application créée sur dev.twitch.tv/console |
+| `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | pour maëlstorm : une application créée sur developers.tiktok.com |
 | `RESEND_API_KEY`, `NOTIFY_EMAIL` | facultatives : un e-mail à chaque avis |
 | `DISCORD_WEBHOOK_FORUM` | facultative : adresse du webhook du forum avis-contre-courant, pour le bouton « Publier dans le forum » |
 | `FORUM_TAGS` | avec la précédente : `{"Le Seigneur des Anneaux": "identifiant du tag", …, "Autre": "…"}` |
@@ -108,13 +111,27 @@ Le webhook, la chaîne, le pseudo, les rôles, les textes et le délai entre deu
 - Les Shorts viennent du flux public de la playlist `UUSH…` (l'identifiant de la chaîne, `UC` remplacé par `UUSH`). Elle ne contient ni vidéos longues ni lives, mais YouTube ne la documente pas. Le flux est gardé 15 minutes en cache chez YouTube : un Short peut arriver avec un peu de retard.
 - Au premier passage sur une chaîne ou un pseudo, et tant qu'une plateforme est en pause, tout est enregistré sans être posté.
 - La ligne est réservée en base avant l'envoi. Si Discord refuse, elle est libérée et repart au passage suivant. Si Discord ne répond pas à temps, elle reste « pas confirmée » et l'admin demande quoi faire.
-- L'onglet Shorts liste tout ce que le bot a vu : les 15 derniers Shorts au premier passage, puis les nouveaux. Le flux de YouTube ne remonte pas plus loin. Les liens Instagram et TikTok de chaque Short s'y ajoutent à la main.
+- L'onglet Shorts liste tout ce que le bot a vu : les 15 derniers Shorts au premier passage, puis les nouveaux. Le flux de YouTube ne remonte pas plus loin. Les liens s'y corrigent à la main (Instagram seulement à la main) ; le message Discord suit, et le bot ne touche plus à un lien modifié ainsi.
+- Un nouveau Short attend ses autres liens avant de partir : 5 minutes au plus par défaut, avec une minute de tolérance pour les écarts du cron. Seules les plateformes connectées, activées et qui répondent sont attendues. Un lien trouvé plus tard s'ajoute au message, sans notifier.
+- Le titre du Short est comparé au texte du post, sans majuscules, accents, emojis, hashtags ni ponctuation : même texte, ou un post qui commence par le titre (10 caractères au moins). Au moindre doute, rien n'est mis et l'onglet Shorts le signale.
+- Un message supprimé sur Discord n'est ni reposté ni modifié.
 - Une panne passagère n'apparaît dans l'admin que si elle dure plus de 30 minutes.
 
 Pour ajouter une plateforme : un fichier dans `api/maelstorm/_lib/` sur le modèle de `twitch.js`, puis une entrée dans `PLATEFORMES` (`reglages.js`).
+
+Pour relier un compte dont il faut retrouver les vidéos : un fichier sur le modèle de `tiktok.js`, puis une entrée dans `RESEAUX` (`liens.js`).
+
+### TikTok
+
+- L'application a besoin de Login Kit (Web) et des scopes `user.info.basic` et `video.list`.
+- Adresse de retour à déclarer, sans barre à la fin : `https://<le site>/admin/maelstorm/connexion`. Le bot envoie l'adresse du site sur lequel l'admin est ouvert : si le domaine change, déclare aussi la nouvelle.
+- Connexion : `/admin/maelstorm` › Réglages › « Connecter TikTok ». Les jetons restent dans la table `maelstorm_comptes` et se renouvellent tout seuls. Si TikTok les refuse, « Au quotidien » affiche « Reconnecter TikTok ».
+- Seules les 20 dernières vidéos publiques du compte sont lues.
+- Sandbox : le compte doit être ajouté dans Sandbox settings › Target users (10 comptes au plus).
+- Passage en production : importer la configuration de la sandbox dans la version de production, la faire valider par TikTok, remplacer les deux variables dans Vercel par les clés de production, redéployer, puis déconnecter et reconnecter le compte.
 
 ### cron-job.org
 
 - Adresse : `https://<le site>/api/maelstorm/passage`, méthode GET, toutes les 5 minutes.
 - En-tête (Advanced › Headers) : `Authorization` avec la valeur `Bearer <CRON_SECRET>`.
-- Réponse attendue : `200` et un court JSON, par exemple `{"ok":true,"youtube":"rien de neuf","twitch":"rien de neuf"}`. `ok` passe à `false` si une plateforme est en panne, le détail est dans l'admin. `401` : le secret n'est pas le bon.
+- Réponse attendue : `200` et un court JSON, par exemple `{"ok":true,"youtube":"rien de neuf","twitch":"rien de neuf"}`. Pour TikTok : "ok", "pas connecté" ou "erreur". `ok` passe à `false` si une plateforme est en panne, le détail est dans l'admin. `401` : le secret n'est pas le bon.

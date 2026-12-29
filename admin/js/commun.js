@@ -33,9 +33,13 @@ export const appeler = async (chemin, method = 'GET', corps) => {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionStorage.getItem(JETON)}` },
       ...(corps && { body: JSON.stringify(corps) }),
     });
-  } catch (e) { dire('Pas de connexion. Vérifie internet et réessaie.', true); throw e; }
+  } catch (e) { dire('Pas de connexion. Vérifie internet et réessaie.', true); throw new Error('Pas de connexion. Vérifie internet et réessaie.', { cause: e }); }
   if (res.status === 401) { deconnecter(); throw new Error('session expirée'); }
   const donnees = await res.json().catch(() => ({}));
-  if (!res.ok) { dire(donnees.error || 'Ça n’a pas marché. Réessaie dans un instant.', true); throw new Error(res.status); }
+  if (!res.ok) {
+    const message = donnees.error || 'Ça n’a pas marché. Réessaie dans un instant.';
+    dire(message, true);
+    throw new Error(message);
+  }
   return donnees;
 };

@@ -15,7 +15,7 @@ const appeler = async (nom, url, options = {}) => {
 const base = async (chemin, options = {}) => {
   const r = await rest(chemin, { signal: AbortSignal.timeout(4000), ...options });
   const texte = await r.text();
-  if (!r.ok) throw new Error(`Supabase ${r.status} : ${texte}`);
+  if (!r.ok) throw Object.assign(new Error(`Supabase ${r.status} : ${texte}`), { doublon: r.status === 409 });
   return texte ? JSON.parse(texte) : null;
 };
 

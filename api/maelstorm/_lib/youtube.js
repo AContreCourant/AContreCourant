@@ -12,7 +12,7 @@ const flux = async (chaine) => {
   const xml = await r.text();
   return xml.split('<entry>').slice(1).filter((e) => /<link rel="alternate" href="[^"]*\/shorts\//.test(e)).map((e) => {
     const identifiant = /<yt:videoId>([\w-]+)</.exec(e)[1];
-    return { identifiant, titre: decoder(/<title>([^<]*)</.exec(e)?.[1] || ''), lien: `https://www.youtube.com/shorts/${identifiant}` };
+    return { identifiant, titre: decoder(/<title>([^<]*)</.exec(e)?.[1] || ''), lien: `https://www.youtube.com/shorts/${identifiant}`, publie: /<published>([^<]+)</.exec(e)?.[1] || null };
   });
 };
 
@@ -21,6 +21,7 @@ module.exports = {
   nom: 'YouTube Shorts',
   texte: '{role} Nouveau Short : {titre}\n{lien}',
   variables: ['titre', 'lien', 'role'],
+  attend: true, // le message part une fois les autres liens trouvés, voir liens.js
   exemple: () => ({ titre: 'Titre du Short', lien: 'https://www.youtube.com/shorts/…' }),
   compte: {
     label: 'Chaîne YouTube',

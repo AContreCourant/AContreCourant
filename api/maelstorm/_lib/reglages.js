@@ -10,6 +10,8 @@ const lire = async () => {
     r[`${p.cle}_texte`] ||= p.texte;
     if (p.delai) r[`${p.cle}_delai`] ??= p.delai;
   }
+  r.attente ??= 5; // minutes
+  r.fenetre ??= 3; // jours
   return r;
 };
 

@@ -2,7 +2,7 @@ import { $, $$, esc, icone, dire, appeler, connecte, deconnecter } from './commu
 
 const API = '/api/maelstorm/admin';
 const VUE = 'maelstorm-vue';
-let plateformes = [];
+let plateformes = [], reglages = {};
 
 const date = (d) => new Date(d).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 const nomDe = (cle) => plateformes.find((p) => p.cle === cle)?.nom || cle;
@@ -23,7 +23,15 @@ const occuper = async (bouton, faire) => {
 };
 
 
-const afficherEtat = ({ problemes, passage, envois }) => {
+// la page part chez TikTok et revient sur /admin/maelstorm/connexion
+const relier = (bouton) => occuper(bouton, async () => {
+  const { adresse, state } = await appeler(`${API}?action=connexion`, 'POST', { plateforme: bouton.dataset.relier });
+  sessionStorage.setItem('maelstorm-connexion', state);
+  montrer('reglages');
+  location.href = adresse;
+});
+
+const afficherEtat = ({ problemes, passage, envois, comptes }) => {
   const soucis = [...problemes];
   if (envois.some((e) => e.aVerifier)) soucis.push('Discord n’a pas confirmé un message. Regarde dans le salon s’il est arrivé, puis réponds dans « Derniers envois ».');
   const active = plateformes.some((p) => p.valeurs.actif);
@@ -31,10 +39,12 @@ const afficherEtat = ({ problemes, passage, envois }) => {
   const zone = $('#etat');
   zone.className = `bot-etat ${soucis.length ? 'bloque' : active ? '' : 'pause'}`;
   zone.innerHTML = soucis.length
-    ? `${icone('alerte')}<div><h2>${soucis.length > 1 ? 'Des choses à régler' : 'Une chose à régler'}</h2><ul>${soucis.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
+    ? `${icone('alerte')}<div><h2>${soucis.length > 1 ? 'Des choses à régler' : 'Une chose à régler'}</h2><ul>${soucis.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>${comptes.filter((c) => c.actif && c.aReconnecter).map((c) => `<div class="btn-row"><button type="button" class="btn fin" data-relier="${c.cle}">Reconnecter ${esc(c.nom)}</button></div>`).join('')}</div>`
     : active
       ? `${icone('check')}<div><h2>Tout fonctionne</h2><p class="field-help">${vu}</p></div>`
       : `${icone('alerte')}<div><h2>Le bot est en pause</h2><p class="field-help">Rien n’est posté tant qu’aucun interrupteur n’est allumé. ${vu}</p></div>`;
+
+  $$('[data-relier]', zone).forEach((b) => b.addEventListener('click', () => relier(b)));
 
   $('#envois').innerHTML = envois.length ? envois.map((e) => `
     <li>
@@ -51,21 +61,37 @@ const afficherEtat = ({ problemes, passage, envois }) => {
 
 // les textes en cours de frappe ne sont pas touchés
 const rafraichir = async () => {
-  const donnees = await appeler(API);
+  const donnees = reglages = await appeler(API);
   donnees.plateformes.forEach((p) => Object.assign(plateformes.find((x) => x.cle === p.cle), p));
   afficherEtat(donnees);
   return donnees;
 };
 
 
-const ETATS = { envoye: (s) => `Posté le ${date(s.date)}`, reserve: () => 'Envoi en cours', enregistre: () => 'Pas posté sur Discord' };
+const ETATS = { envoye: (s) => `Posté le ${date(s.date)}`, reserve: () => 'Envoi en cours', enregistre: () => 'Pas posté sur Discord', attente: () => 'Recherche des liens…' };
 const chargerShorts = async () => {
   const liste = await appeler(`${API}?liste=shorts`);
   $('#shorts-nombre').textContent = liste.length ? `${liste.length} Short${liste.length > 1 ? 's' : ''}` : 'Aucun Short pour l’instant. La liste se remplit au premier passage du bot, une fois la chaîne et le webhook remplis dans Réglages.';
   $('#shorts').replaceChildren(...liste.map(ligneShort));
+
+  const attente = liste.filter((s) => s.etat === 'attente');
+  $('#attente').hidden = !attente.length;
+  $('#attente-aide').textContent = `Le bot cherche leurs liens avant de les poster. Ils partent au plus tard ${reglages.attente ?? 5} minutes après leur détection, au passage du bot.`;
+  $('#attente-liste').innerHTML = attente.map((s) => `
+    <li>
+      <a href="${esc(s.lien)}" target="_blank" rel="noopener">${esc(s.titre || s.lien)}</a>
+      <span class="field-help">Recherche des liens…</span>
+      <div class="btn-row"><button type="button" class="btn fin" data-id="${s.id}">Publier maintenant</button></div>
+    </li>`).join('');
+  $$('#attente-liste [data-id]').forEach((b) => b.addEventListener('click', () => occuper(b, async () => {
+    try {
+      await appeler(`${API}?action=maintenant`, 'POST', { id: Number(b.dataset.id) });
+      dire('Le Short est posté. Les liens manquants s’ajouteront tout seuls.');
+    } finally { await Promise.all([chargerShorts(), rafraichir()]); }
+  })));
 };
 
-const RESEAUX = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' };
+const RESEAUX = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' };
 const ligneShort = (s) => {
   const n = document.createElement('details');
   n.className = 'short';
@@ -74,7 +100,7 @@ const ligneShort = (s) => {
     n.innerHTML = `
       <summary>
         ${icone('chevron')}
-        <span><strong>${esc(s.titre || s.lien)}</strong><span class="field-help">${ETATS[s.etat](s)} · ${Object.keys(RESEAUX).filter((r) => liens[r]).map((r) => RESEAUX[r]).join(', ')}</span></span>
+        <span><strong>${esc(s.titre || s.lien)}</strong><span class="field-help">${ETATS[s.etat](s)} · ${Object.keys(RESEAUX).filter((r) => liens[r]).map((r) => RESEAUX[r]).join(', ')}</span>${Object.keys(RESEAUX).filter((r) => s.recherche[r] === 'plusieurs').map((r) => `<span class="doute">${icone('alerte')}${RESEAUX[r]} : plusieurs vidéos possibles, colle le bon lien</span>`).join('')}</span>
       </summary>
       <form>
         ${Object.entries(RESEAUX).map(([r, nom]) => `
@@ -85,18 +111,20 @@ const ligneShort = (s) => {
               ${liens[r] ? `<button type="button" class="btn fin creux" data-copier="${esc(liens[r])}" aria-label="Copier le lien ${nom}">Copier</button><a class="btn fin creux" href="${esc(liens[r])}" target="_blank" rel="noopener" aria-label="Ouvrir sur ${nom}">Ouvrir</a>` : ''}
             </div>
           </div>`).join('')}
-        <p class="field-help">Le lien YouTube est trouvé par le bot. Vide un champ pour retirer son lien.</p>
+        <p class="field-help">Un lien changé ici n’est plus jamais remplacé par le bot. Vide un champ pour retirer son lien. Le message Discord suit.</p>
         <div class="btn-row"><button type="submit" class="btn fin">Enregistrer les liens</button></div>
       </form>`;
   };
   dessiner();
   n.addEventListener('submit', (e) => {
     e.preventDefault();
-    const { instagram, tiktok } = e.target.elements;
+    const changes = [...e.target.elements].filter((c) => c.name && c.value !== c.defaultValue).map((c) => [c.name, c.value]);
+    if (!changes.length) { dire('Aucun lien n’a changé.'); return; }
     occuper($('[type="submit"]', n), async () => {
-      s.liens = (await appeler(`${API}?action=liens`, 'POST', { id: s.id, instagram: instagram.value, tiktok: tiktok.value })).liens;
+      const { liens, recherche, message } = await appeler(`${API}?action=liens`, 'POST', { id: s.id, ...Object.fromEntries(changes) });
+      Object.assign(s, { liens, recherche });
       dessiner();
-      dire('Liens enregistrés.');
+      dire({ modifie: 'Liens enregistrés, message Discord à jour.', 'plus tard': 'Liens enregistrés. Discord ne répond pas : le message sera mis à jour au prochain passage.' }[message] || 'Liens enregistrés.');
     });
   });
   n.addEventListener('click', async (e) => {
@@ -137,7 +165,8 @@ const cartePlateforme = (p) => {
     <div class="field">
       <span class="field-label">Aperçu</span>
       <div class="apercu"></div>
-      <p class="field-help">Discord ajoute la vignette sous le lien.</p>
+      ${p.boutons.length ? `<div class="apercu-boutons" aria-hidden="true">${p.boutons.map((b) => `<span>${esc(b)}</span>`).join('')}</div>` : ''}
+      <p class="field-help">Discord ajoute la vignette sous le lien.${p.boutons.length ? ' Seuls les liens connus ont leur bouton.' : ''}</p>
     </div>
     <div class="btn-row">
       <button type="button" class="btn fin" data-role="enregistrer">Enregistrer le message</button>
@@ -215,7 +244,7 @@ const champ = (id, label, valeur, aide, extra = '') => `
     <p class="field-help" id="${id}-aide">${esc(aide)}</p>
   </div>`;
 
-const afficherReglages = ({ webhook }) => {
+const afficherReglages = ({ webhook, attente, fenetre, comptes }) => {
   $('#r-webhook').value = '';
   $('#r-webhook').placeholder = webhook ? 'Enregistrée : colle une nouvelle adresse pour la changer' : 'https://discord.com/api/webhooks/…';
   $('#r-webhook-etat').textContent = webhook ? 'Une adresse est enregistrée. Elle reste sur le serveur et ne s’affiche plus jamais.' : 'Aucune adresse enregistrée : le bot ne peut rien poster.';
@@ -225,7 +254,45 @@ const afficherReglages = ({ webhook }) => {
       ${champ(`${p.cle}_compte`, p.compte.label, p.valeurs.compte, p.compte.aide, `placeholder="${esc(p.compte.exemple)}"`)}
       ${champ(`${p.cle}_role`, 'Identifiant du rôle', p.valeurs.role, `${p.aideRole} Dans Discord : Paramètres du serveur › Rôles, puis clic droit sur le rôle › Copier l’identifiant. Il faut le mode développeur (Paramètres › Avancés). Vide : personne n’est prévenu.`, 'inputmode="numeric"')}
       ${p.valeurs.delai === null ? '' : champ(`${p.cle}_delai`, 'Heures entre deux annonces', String(p.valeurs.delai).replace('.', ','), 'À toi de choisir. Un live qui reprend avant ce délai n’est pas annoncé une deuxième fois. Compte à partir de la dernière annonce : prends plus long que tes lives.', 'inputmode="decimal"').replace('class="input"', 'class="input court"')}
+    </div>`).join('') + `
+    <div class="admin-card">
+      <h2>Liens des autres plateformes</h2>
+      <p class="field-help">Un Short attend que ses autres liens soient trouvés avant de partir sur Discord.</p>
+      ${champ('attente', 'Minutes d’attente', String(attente).replace('.', ','), 'Passé ce temps, le Short part sans les liens manquants. Ils s’ajoutent au message s’ils arrivent ensuite. Le bot passe toutes les 5 minutes.', 'inputmode="decimal"').replace('class="input"', 'class="input court"')}
+      ${champ('fenetre', 'Jours de recherche', String(fenetre).replace('.', ','), 'Au-delà, le bot arrête de chercher. Il ne compare que des vidéos sorties à moins de ce nombre de jours d’écart.', 'inputmode="decimal"').replace('class="input"', 'class="input court"')}
+    </div>`;
+
+  $('#reseaux').innerHTML = comptes.map((c) => `
+    <div class="admin-card">
+      <div class="carte-tete">
+        <h2>${esc(c.nom)}</h2>
+        ${c.connecte ? `<label class="bascule"><span>${c.actif ? 'Activé' : 'En pause'}</span><input type="checkbox" role="switch" data-actif="${c.cle}" aria-label="Chercher les liens ${esc(c.nom)}" ${c.actif ? 'checked' : ''}></label>` : ''}
+      </div>
+      <p>${!c.connecte ? 'Aucun compte connecté : les liens se remplissent à la main dans Shorts.' : c.aReconnecter ? 'Le compte n’est plus relié. Reconnecte-le pour que le bot retrouve ses vidéos.' : `Compte connecté${c.compte ? ` : <strong>${esc(c.compte)}</strong>` : ''}`}</p>
+      <div class="btn-row">
+        ${c.connecte && !c.aReconnecter ? '' : `<button type="button" class="btn fin" data-relier="${c.cle}">${c.connecte ? 'Reconnecter' : 'Connecter'} ${esc(c.nom)}</button>`}
+        ${c.connecte ? `<button type="button" class="btn fin creux" data-delier="${c.cle}">Déconnecter</button>` : ''}
+      </div>
     </div>`).join('');
+  $$('#reseaux [data-relier]').forEach((b) => b.addEventListener('click', () => relier(b)));
+  $$('#reseaux [data-actif]').forEach((b) => b.addEventListener('change', () => occuper(b, async () => {
+    try { await appeler(API, 'PUT', { [`${b.dataset.actif}_actif`]: b.checked }); } catch (e) { b.checked = !b.checked; throw e; }
+    b.previousElementSibling.textContent = b.checked ? 'Activé' : 'En pause';
+    await rafraichir();
+  })));
+  $$('#reseaux [data-delier]').forEach((b) => b.addEventListener('click', () => {
+    if (!b.dataset.sur) {
+      b.dataset.sur = 1;
+      b.textContent = 'Déconnecter ? Clique encore';
+      setTimeout(() => { delete b.dataset.sur; b.textContent = 'Déconnecter'; }, 3000);
+      return;
+    }
+    occuper(b, async () => {
+      await appeler(`${API}?action=deconnecter`, 'POST', { plateforme: b.dataset.delier });
+      afficherReglages(await rafraichir());
+      dire('Compte déconnecté.');
+    });
+  }));
 };
 
 $('#r-enregistrer').addEventListener('click', (e) => occuper(e.currentTarget, async () => {
@@ -247,7 +314,7 @@ const ouvrir = async () => {
   let vue = 'quotidien';
   try { vue = sessionStorage.getItem(VUE) || vue; } catch (e) {}
   montrer(vue);
-  const donnees = await appeler(API);
+  const donnees = reglages = await appeler(API);
   plateformes = donnees.plateformes;
   $('#plateformes').replaceChildren(...plateformes.map(cartePlateforme));
   afficherEtat(donnees);

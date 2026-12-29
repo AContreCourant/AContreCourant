@@ -43,6 +43,9 @@
 .apercu .mention { padding: 1px 4px; border-radius: 4px; background: var(--accent-4); color: var(--accent-12); font-size: inherit; font-weight: 600; }
 .apercu .adresse { color: var(--accent-11); }
 
+.apercu-boutons { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.apercu-boutons span { padding: 6px 14px; border-radius: 8px; background: var(--gray-6); font-size: var(--step-n1); font-weight: 600; }
+
 .envois { display: grid; margin: 0; padding: 0; list-style: none; }
 .envois li { display: grid; gap: var(--space-3xs); max-inline-size: none; padding: var(--space-xs) 0; }
 .envois li + li { border-block-start: 1px solid var(--gray-6); }
@@ -53,9 +56,10 @@
 .short summary::-webkit-details-marker { display: none; }
 .short summary > span { display: grid; gap: var(--space-3xs); min-inline-size: 0; }
 .short summary strong { font-weight: 600; }
-.short summary .icone { color: var(--gray-11); transition: rotate var(--dur-3) var(--ease-out); }
-.short[open] summary .icone { rotate: 90deg; }
-:root[data-motion="reduced"] .short summary .icone { transition: none; }
+.doute { display: flex; align-items: center; gap: var(--space-3xs); color: var(--danger-11); font-size: var(--step-n1); }
+.short summary > .icone { color: var(--gray-11); transition: rotate var(--dur-3) var(--ease-out); }
+.short[open] summary > .icone { rotate: 90deg; }
+:root[data-motion="reduced"] .short summary > .icone { transition: none; }
 .short form { display: grid; gap: var(--space-s); margin-block-end: var(--space-s); padding: 16px; border-radius: 10px; background: var(--recessed); box-shadow: var(--shadow-recessed); }
 .short .input[readonly] { background: transparent; color: var(--gray-11); }
 

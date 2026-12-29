@@ -48,6 +48,17 @@
 .envois li + li { border-block-start: 1px solid var(--gray-6); }
 .envois a { font-weight: 600; }
 
+.short + .short { border-block-start: 1px solid var(--gray-6); }
+.short summary { display: flex; align-items: center; gap: var(--space-xs); min-block-size: 44px; padding: var(--space-xs) 0; list-style: none; cursor: pointer; }
+.short summary::-webkit-details-marker { display: none; }
+.short summary > span { display: grid; gap: var(--space-3xs); min-inline-size: 0; }
+.short summary strong { font-weight: 600; }
+.short summary .icone { color: var(--gray-11); transition: rotate var(--dur-3) var(--ease-out); }
+.short[open] summary .icone { rotate: 90deg; }
+:root[data-motion="reduced"] .short summary .icone { transition: none; }
+.short form { display: grid; gap: var(--space-s); margin-block-end: var(--space-s); padding: 16px; border-radius: 10px; background: var(--recessed); box-shadow: var(--shadow-recessed); }
+.short .input[readonly] { background: transparent; color: var(--gray-11); }
+
 .ligne-champ { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
 .ligne-champ .input { flex: 1 1 16rem; inline-size: auto; }
 .court { max-inline-size: 8rem; }

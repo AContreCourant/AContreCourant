@@ -11,6 +11,7 @@ const montrer = (vue) => {
   $$('.menu-admin [data-vue]').forEach((b) => (b.dataset.vue === vue ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $$('.admin-main > .vue').forEach((v) => { v.hidden = v.dataset.vue !== vue; });
   try { sessionStorage.setItem(VUE, vue); } catch (e) {}
+  if (vue === 'shorts') chargerShorts().catch(() => { $('#shorts-nombre').textContent = 'Impossible de lire la liste. Rouvre cet onglet dans un instant.'; });
 };
 $$('.menu-admin [data-vue]').forEach((b) => b.addEventListener('click', () => { montrer(b.dataset.vue); scrollTo(0, 0); }));
 $('#logout-btn').addEventListener('click', deconnecter);
@@ -54,6 +55,56 @@ const rafraichir = async () => {
   donnees.plateformes.forEach((p) => Object.assign(plateformes.find((x) => x.cle === p.cle), p));
   afficherEtat(donnees);
   return donnees;
+};
+
+
+const ETATS = { envoye: (s) => `Posté le ${date(s.date)}`, reserve: () => 'Envoi en cours', enregistre: () => 'Pas posté sur Discord' };
+const chargerShorts = async () => {
+  const liste = await appeler(`${API}?liste=shorts`);
+  $('#shorts-nombre').textContent = liste.length ? `${liste.length} Short${liste.length > 1 ? 's' : ''}` : 'Aucun Short pour l’instant. La liste se remplit au premier passage du bot, une fois la chaîne et le webhook remplis dans Réglages.';
+  $('#shorts').replaceChildren(...liste.map(ligneShort));
+};
+
+const RESEAUX = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' };
+const ligneShort = (s) => {
+  const n = document.createElement('details');
+  n.className = 'short';
+  const dessiner = () => {
+    const liens = { youtube: s.lien, ...s.liens };
+    n.innerHTML = `
+      <summary>
+        ${icone('chevron')}
+        <span><strong>${esc(s.titre || s.lien)}</strong><span class="field-help">${ETATS[s.etat](s)} · ${Object.keys(RESEAUX).filter((r) => liens[r]).map((r) => RESEAUX[r]).join(', ')}</span></span>
+      </summary>
+      <form>
+        ${Object.entries(RESEAUX).map(([r, nom]) => `
+          <div class="field">
+            <label class="field-label" for="l-${s.id}-${r}">${nom}</label>
+            <div class="ligne-champ">
+              <input class="input" id="l-${s.id}-${r}" name="${r}" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(liens[r] || '')}" ${r === 'youtube' ? 'readonly' : `placeholder="Colle le lien ${nom}"`}>
+              ${liens[r] ? `<button type="button" class="btn fin creux" data-copier="${esc(liens[r])}" aria-label="Copier le lien ${nom}">Copier</button><a class="btn fin creux" href="${esc(liens[r])}" target="_blank" rel="noopener" aria-label="Ouvrir sur ${nom}">Ouvrir</a>` : ''}
+            </div>
+          </div>`).join('')}
+        <p class="field-help">Le lien YouTube est trouvé par le bot. Vide un champ pour retirer son lien.</p>
+        <div class="btn-row"><button type="submit" class="btn fin">Enregistrer les liens</button></div>
+      </form>`;
+  };
+  dessiner();
+  n.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const { instagram, tiktok } = e.target.elements;
+    occuper($('[type="submit"]', n), async () => {
+      s.liens = (await appeler(`${API}?action=liens`, 'POST', { id: s.id, instagram: instagram.value, tiktok: tiktok.value })).liens;
+      dessiner();
+      dire('Liens enregistrés.');
+    });
+  });
+  n.addEventListener('click', async (e) => {
+    const lien = e.target.closest('[data-copier]')?.dataset.copier;
+    if (!lien) return;
+    try { await navigator.clipboard.writeText(lien); dire('Lien copié.'); } catch (err) { dire('Le navigateur bloque la copie. Sélectionne le lien et copie-le.', true); }
+  });
+  return n;
 };
 
 

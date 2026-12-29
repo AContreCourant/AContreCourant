@@ -26,6 +26,7 @@
     <span class="menu-marque">maëlstorm</span>
     <nav>
       <button type="button" data-vue="quotidien">Au quotidien</button>
+      <button type="button" data-vue="shorts">Shorts</button>
       <button type="button" data-vue="reglages">Réglages</button>
     </nav>
     <div class="menu-bas">
@@ -53,6 +54,15 @@
       <div class="admin-card">
         <h2>Derniers envois</h2>
         <ul class="envois" id="envois"></ul>
+      </div>
+    </section>
+
+    <section class="vue" data-vue="shorts" hidden>
+      <h1>Shorts</h1>
+      <p class="field-help">Tous les Shorts vus par le bot, du plus récent au plus ancien, même ceux qu’il n’a pas postés. Ouvre un Short pour ajouter ou changer ses liens.</p>
+      <div class="admin-card">
+        <p class="field-help" id="shorts-nombre">Chargement…</p>
+        <div id="shorts"></div>
       </div>
     </section>
 

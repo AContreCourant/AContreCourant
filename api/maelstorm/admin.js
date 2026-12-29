@@ -44,6 +44,9 @@ const etat = async (req, res) => {
   });
 };
 
+// l'ordre des id suit celui des parutions ; la date, elle, change à l'envoi
+const shorts = async (req, res) => res.json(await base(`${TABLE}?select=id,titre,lien,liens,etat,date&plateforme=eq.youtube&order=id.desc`));
+
 const enregistrer = async (req, res) => {
   const c = corps(req), r = await lire(), v = {};
   const webhook = String(c.webhook || '').trim();
@@ -91,6 +94,18 @@ const enregistrer = async (req, res) => {
   res.json({ ok: true });
 };
 
+// les paramètres de suivi (?igsh=…) sont retirés
+const RESEAUX = { instagram: 'Instagram', tiktok: 'TikTok' };
+const nettoyerLien = (reseau, v) => {
+  const t = String(v || '').trim();
+  if (!t) return '';
+  try {
+    const u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`);
+    if (new RegExp(`(^|\\.)${reseau}\\.com$`).test(u.hostname) && u.pathname.length > 1) return `https://${u.hostname}${u.pathname}`;
+  } catch (e) {}
+  throw souci(`Le lien ${RESEAUX[reseau]} n’est pas bon. Ouvre la vidéo sur ${RESEAUX[reseau]}, puis Partager › Copier le lien.`);
+};
+
 const plateforme = (cle) => { const p = PLATEFORMES.find((x) => x.cle === cle); if (!p) throw souci('Plateforme inconnue.'); return p; };
 const reglagesPrets = async () => { const r = await lire(); if (!r.webhook) throw souci('Colle d’abord l’adresse du webhook dans Réglages.'); return r; };
 
@@ -122,6 +137,13 @@ const ACTIONS = {
     throw souci('Ce lien n’est pas celui d’un Short YouTube. Il ressemble à youtube.com/shorts/…');
   },
 
+  liens: async (c) => {
+    const liens = Object.fromEntries(Object.keys(RESEAUX).map((x) => [x, nettoyerLien(x, c[x])]).filter(([, v]) => v));
+    const [short] = await base(`${TABLE}?id=eq.${Number(c.id)}&plateforme=eq.youtube`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ liens }) });
+    if (!short) throw souci('Ce Short n’est plus dans la liste. Recharge la page.');
+    return { liens };
+  },
+
   // un envoi resté sans réponse : il est arrivé, ou il repart au passage suivant
   trancher: async (c) => {
     const ligne = `${TABLE}?id=eq.${Number(c.id)}&etat=eq.reserve`;
@@ -135,7 +157,7 @@ module.exports = async (req, res) => {
   const jeton = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!valide(jeton, process.env.SESSION_SECRET)) return res.status(401).json({ error: 'Session expirée' });
   try {
-    if (req.method === 'GET') return await etat(req, res);
+    if (req.method === 'GET') return await (req.query.liste === 'shorts' ? shorts : etat)(req, res);
     if (req.method === 'PUT') return await enregistrer(req, res);
     const action = req.method === 'POST' && Object.hasOwn(ACTIONS, req.query.action) && ACTIONS[req.query.action];
     if (!action) return res.status(405).end();

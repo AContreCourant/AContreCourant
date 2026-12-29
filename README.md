@@ -53,7 +53,7 @@ api/maelstorm/admin.js         tout ce que fait la page maëlstorm
 api/maelstorm/_lib/            une plateforme par fichier (youtube.js, twitch.js), Discord, réglages, envois
 
 vercel.json         adresses propres, redirections, noindex de l'admin, tâche quotidienne
-supabase/           migrations à lancer une fois dans le SQL Editor (la 12 et la 14 avant la mise en ligne, la 13 après)
+supabase/           migrations à lancer une fois dans le SQL Editor (la 12, la 14 et la 15 avant la mise en ligne, la 13 après)
 ```
 
 ## Variables d'environnement (Vercel)
@@ -108,6 +108,7 @@ Le webhook, la chaîne, le pseudo, les rôles, les textes et le délai entre deu
 - Les Shorts viennent du flux public de la playlist `UUSH…` (l'identifiant de la chaîne, `UC` remplacé par `UUSH`). Elle ne contient ni vidéos longues ni lives, mais YouTube ne la documente pas. Le flux est gardé 15 minutes en cache chez YouTube : un Short peut arriver avec un peu de retard.
 - Au premier passage sur une chaîne ou un pseudo, et tant qu'une plateforme est en pause, tout est enregistré sans être posté.
 - La ligne est réservée en base avant l'envoi. Si Discord refuse, elle est libérée et repart au passage suivant. Si Discord ne répond pas à temps, elle reste « pas confirmée » et l'admin demande quoi faire.
+- L'onglet Shorts liste tout ce que le bot a vu : les 15 derniers Shorts au premier passage, puis les nouveaux. Le flux de YouTube ne remonte pas plus loin. Les liens Instagram et TikTok de chaque Short s'y ajoutent à la main.
 - Une panne passagère n'apparaît dans l'admin que si elle dure plus de 30 minutes.
 
 Pour ajouter une plateforme : un fichier dans `api/maelstorm/_lib/` sur le modèle de `twitch.js`, puis une entrée dans `PLATEFORMES` (`reglages.js`).

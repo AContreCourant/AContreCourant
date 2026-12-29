@@ -1,13 +1,20 @@
-# À Contre-Courant
+# Lanfey
 
-Un formulaire pour envoyer un avis anonyme qui va à contre-courant. Textes, questions, couleurs et pages légales se changent depuis `/acontrecourant/admin`, sans toucher au code. Le site tourne sur Vercel, les avis et les pièces jointes sont dans Supabase.
+Le site de Lanfey, en trois parties :
+
+| Partie | Adresse | Admin |
+| --- | --- | --- |
+| Accueil | `/` | plus tard ; en attendant, `/` redirige vers `/acontrecourant` |
+| À Contre-Courant, un formulaire pour envoyer un avis anonyme | `/acontrecourant` | `/admin/acontrecourant` |
+| maëlstorm, un bot qui annonce les Shorts YouTube et les lives Twitch sur Discord | aucune page publique | `/admin/maelstorm` |
+
+Un seul mot de passe et une seule connexion, sur `/admin`. L'ancienne adresse `/acontrecourant/admin` redirige. Tout se règle dans l'admin, sans toucher au code. Le site tourne sur Vercel, les données sont dans Supabase.
 
 ## Les fichiers
 
 ```
 acontrecourant/                le site, servi sous /acontrecourant (la racine y redirige)
   index.html                   le formulaire
-  admin.html                   /acontrecourant/admin, protégé par mot de passe
   cgu.html                     /acontrecourant/cgu
   confidentialite.html         /acontrecourant/confidentialite
 
@@ -26,15 +33,27 @@ acontrecourant/                le site, servi sous /acontrecourant (la racine y 
   js/apply-colors.js           applique les deux couleurs choisies dans l'admin
   js/config.js                 URL et clé publique Supabase
 
+admin/                         l'admin de tout le site, protégé par mot de passe et en noindex
+  index.html                   /admin : la connexion, puis le menu
+  acontrecourant.html          /admin/acontrecourant (son JS et son CSS sont dans acontrecourant/)
+  maelstorm.html               /admin/maelstorm
+  css/admin.css                le menu commun et la page maëlstorm
+  js/commun.js                 session, appels à l'API, icônes
+  js/accueil.js, js/maelstorm.js
+
 api/submit.js       contrôle un avis (réponses, mots interdits, liens), l'enregistre et prévient par e-mail
 api/upload.js       donne l'adresse d'envoi d'une image
 api/login.js        vérifie le mot de passe de l'admin, rend un jeton valable 12 h
-api/admin.js        tout ce que fait l'admin (questions, contenu, logo, pages légales, avis, Discord)
+api/admin.js        tout ce que fait l'admin d'À Contre-Courant (questions, contenu, logo, pages légales, avis, Discord)
 api/keepalive.js    réveil quotidien de Supabase, lancé par Vercel
 api/_lib/           le code partagé (les fichiers en _ ne deviennent pas des routes) : session, compteurs, mots interdits, liens
 
-vercel.json         adresses propres, redirection vers /acontrecourant, tâche quotidienne
-supabase/           migrations à lancer une fois dans le SQL Editor (la 12 avant la mise en ligne, la 13 après)
+api/maelstorm/passage.js       cherche les nouveautés et les poste, appelée par cron-job.org
+api/maelstorm/admin.js         tout ce que fait la page maëlstorm
+api/maelstorm/_lib/            une plateforme par fichier (youtube.js, twitch.js), Discord, réglages, envois
+
+vercel.json         adresses propres, redirections, noindex de l'admin, tâche quotidienne
+supabase/           migrations à lancer une fois dans le SQL Editor (la 12 et la 14 avant la mise en ligne, la 13 après)
 ```
 
 ## Variables d'environnement (Vercel)
@@ -45,13 +64,14 @@ supabase/           migrations à lancer une fois dans le SQL Editor (la 12 avan
 | `SUPABASE_SERVICE_ROLE_KEY` | clé service_role, secrète, jamais dans le code |
 | `ADMIN_PASSWORD` | mot de passe de /admin |
 | `SESSION_SECRET` | longue chaîne au hasard qui signe les sessions |
-| `CRON_SECRET` | longue chaîne au hasard, protège le réveil quotidien |
+| `CRON_SECRET` | longue chaîne au hasard, protège le réveil quotidien et le passage de maëlstorm |
+| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | pour maëlstorm : une application créée sur dev.twitch.tv/console |
 | `RESEND_API_KEY`, `NOTIFY_EMAIL` | facultatives : un e-mail à chaque avis |
 | `DISCORD_WEBHOOK_FORUM` | facultative : adresse du webhook du forum avis-contre-courant, pour le bouton « Publier dans le forum » |
 | `FORUM_TAGS` | avec la précédente : `{"Le Seigneur des Anneaux": "identifiant du tag", …, "Autre": "…"}` |
 | `SITE_URL` | facultative : adresse du site en bas des posts du forum, si elle n'est pas remplie dans l'admin |
 
-## Côté visiteur
+## À Contre-Courant, côté visiteur
 
 - Les réponses sont gardées sur l'appareil tant que l'avis n'est pas envoyé (pas les fichiers).
 - L'anneau en bas à droite montre combien de questions obligatoires il reste et emmène à la suivante.
@@ -61,7 +81,7 @@ supabase/           migrations à lancer une fois dans le SQL Editor (la 12 avan
 - Après l'envoi, l'avis part dans une bouteille à la mer. « Rejoindre le Galion » n'apparaît que si un lien Discord est rempli dans l'admin.
 - Les animations suivent `prefers-reduced-motion`, passent en Doux si l'appareil rame, et se coupent dans le pied de page.
 
-## Côté admin
+## À Contre-Courant, côté admin
 
 Dans le menu de gauche : le résumé, les avis un par un (flèches du clavier pour passer de l'un à l'autre) et la recherche, puis l'édition du contenu, des questions, des pages légales, du pied de page et des réglages Discord.
 
@@ -80,3 +100,20 @@ Les mots interdits se règlent dans Contenu, un par ligne. Seuls les mots entier
 Les liens vers des sites adultes sont refusés aussi, avec le filtre familial de Cloudflare, qui ne reçoit que le nom du site. Si la liste ou le filtre est en panne, l'avis passe : relis toujours avant de publier.
 
 Sans domaine vérifié chez Resend, les e-mails ne partent que vers l'adresse du compte Resend : `NOTIFY_EMAIL` doit être celle-là.
+
+## maëlstorm
+
+Le webhook, la chaîne, le pseudo, les rôles, les textes et le délai entre deux lives se remplissent dans `/admin/maelstorm`.
+
+- Les Shorts viennent du flux public de la playlist `UUSH…` (l'identifiant de la chaîne, `UC` remplacé par `UUSH`). Elle ne contient ni vidéos longues ni lives, mais YouTube ne la documente pas. Le flux est gardé 15 minutes en cache chez YouTube : un Short peut arriver avec un peu de retard.
+- Au premier passage sur une chaîne ou un pseudo, et tant qu'une plateforme est en pause, tout est enregistré sans être posté.
+- La ligne est réservée en base avant l'envoi. Si Discord refuse, elle est libérée et repart au passage suivant. Si Discord ne répond pas à temps, elle reste « pas confirmée » et l'admin demande quoi faire.
+- Une panne passagère n'apparaît dans l'admin que si elle dure plus de 30 minutes.
+
+Pour ajouter une plateforme : un fichier dans `api/maelstorm/_lib/` sur le modèle de `twitch.js`, puis une entrée dans `PLATEFORMES` (`reglages.js`).
+
+### cron-job.org
+
+- Adresse : `https://<le site>/api/maelstorm/passage`, méthode GET, toutes les 5 minutes.
+- En-tête (Advanced › Headers) : `Authorization` avec la valeur `Bearer <CRON_SECRET>`.
+- Réponse attendue : `200` et un court JSON, par exemple `{"ok":true,"youtube":"rien de neuf","twitch":"rien de neuf"}`. `ok` passe à `false` si une plateforme est en panne, le détail est dans l'admin. `401` : le secret n'est pas le bon.

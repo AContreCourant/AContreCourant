@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin · Lanfey</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/acontrecourant/css/base-ui.css">
+<link rel="stylesheet" href="/acontrecourant/css/acc.css">
+<link rel="stylesheet" href="/acontrecourant/css/acc-admin.css">
+<link rel="stylesheet" href="/admin/css/admin.css">
+<script src="/acontrecourant/js/effets.js"></script>
+</head>
+<body class="admin">
+
+<section class="connexion" id="login-screen" hidden>
+  <form id="login-form">
+    <div class="connexion-titre">
+      <h1>Lanfey</h1>
+      <p>Espace admin</p>
+    </div>
+    <div class="field">
+      <label class="field-label" for="admin-password">Mot de passe</label>
+      <input class="input" type="password" id="admin-password" autocomplete="current-password" required>
+    </div>
+    <p id="login-error" class="error-message" role="alert" hidden></p>
+    <button type="submit" class="btn">Ouvrir l’admin</button>
+    <p class="field-help">Session valable 12 heures.</p>
+  </form>
+</section>
+
+<main class="accueil" id="accueil" hidden>
+  <h1>Admin</h1>
+  <nav aria-label="Parties du site">
+    <!-- tracé Papicons (Association Papillon, licence MIT) -->
+    <a class="tuile" href="/admin/acontrecourant">
+      <span><strong>À Contre-Courant</strong><small>Les avis reçus, le formulaire et ses textes</small></span>
+      <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.56 4.44a1.5 1.5 0 1 0-2.12 2.12l5.303 5.304-5.304 5.303a1.5 1.5 0 0 0 2.121 2.121l6.365-6.363a1.5 1.5 0 0 0 0-2.122z"/></svg>
+    </a>
+    <a class="tuile" href="/admin/maelstorm">
+      <span><strong>maëlstorm</strong><small>Les Shorts et les lives annoncés sur Discord</small></span>
+      <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.56 4.44a1.5 1.5 0 1 0-2.12 2.12l5.303 5.304-5.304 5.303a1.5 1.5 0 0 0 2.121 2.121l6.365-6.363a1.5 1.5 0 0 0 0-2.122z"/></svg>
+    </a>
+  </nav>
+  <button type="button" class="btn fin creux" id="logout-btn">Se déconnecter</button>
+</main>
+
+<script type="module" src="/admin/js/accueil.js"></script>
+</body>
+</html>

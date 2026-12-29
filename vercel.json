@@ -2,10 +2,12 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "redirects": [
-    { "source": "/", "destination": "/acontrecourant", "permanent": false }
+    { "source": "/", "destination": "/acontrecourant", "permanent": false },
+    { "source": "/acontrecourant/admin", "destination": "/admin/acontrecourant", "permanent": false }
   ],
   "headers": [
-    { "source": "/acontrecourant/admin", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
+    { "source": "/admin/:path*", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
   ],
+  "functions": { "api/maelstorm/passage.js": { "maxDuration": 30 } },
   "crons": [{ "path": "/api/keepalive", "schedule": "0 6 * * *" }]
 }

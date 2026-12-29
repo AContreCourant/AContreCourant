@@ -79,8 +79,24 @@ const autre = (q, choisie, source) => {
   return champ;
 };
 
+// redessiner une image la débarrasse de ses métadonnées (GPS, appareil, date) ; un format absent d'ici ressort en JPEG
+const SORTIES = { 'image/png': 'image/png', 'image/gif': 'image/png', 'image/svg+xml': 'image/png', 'image/webp': 'image/webp', 'image/avif': 'image/webp' };
+// Windows ne donne pas toujours de type aux photos HEIC
+const estImage = (f) => f.type.startsWith('image/') || /\.hei[cf]$/i.test(f.name);
+const nettoyer = async (f) => {
+  const img = new Image(), adresse = URL.createObjectURL(f);
+  try {
+    img.src = adresse;
+    await img.decode();
+    const toile = el('canvas', { width: img.naturalWidth, height: img.naturalHeight });
+    toile.getContext('2d').drawImage(img, 0, 0);
+    const blob = await new Promise((ok) => toile.toBlob(ok, SORTIES[f.type] || 'image/jpeg', .9));
+    return blob && new File([blob], f.name, { type: blob.type });
+  } catch (e) { return null; } finally { URL.revokeObjectURL(adresse); }
+};
+
 const depot = (q) => {
-  const etat = { fichiers: [], liens: [] };
+  const etat = { fichiers: [], liens: [], lots: 0, travail: Promise.resolve() };
   pieces.set(q.id, etat);
   const input = el('input', { type: 'file', id: `q-${q.id}`, multiple: true, accept: 'image/*,video/*' });
   decrit(input, q);
@@ -101,18 +117,31 @@ const depot = (q) => {
     }));
   };
   const plein = () => etat.fichiers.length + etat.liens.length >= PIECES;
-  const prendre = (files) => {
+  const ajouterFichiers = async (files) => {
+    const cible = etat.fichiers;
     let refus = '';
     effacerErreur(boiteDe(q));
     for (const f of files) {
-      if (etat.fichiers.some((g) => g.name === f.name && g.size === f.size)) continue;
-      if (!/^(image|video)\//.test(f.type)) refus = `« ${f.name} » n’est ni une image ni une vidéo.`;
-      else if (!f.size || f.size > POIDS) refus = `« ${f.name} » est vide ou dépasse 50 Mo.`;
+      if (!estImage(f) && !f.type.startsWith('video/')) { refus = `« ${f.name} » n’est ni une image ni une vidéo.`; continue; }
+      if (!f.size || f.size > POIDS) { refus = `« ${f.name} » est vide ou dépasse 50 Mo.`; continue; }
+      if (plein()) { refus = `${PIECES} fichiers et liens au maximum.`; break; }
+      const pret = estImage(f) ? await nettoyer(f) : f;
+      // « Tout effacer » a été cliqué entre-temps
+      if (etat.fichiers !== cible) return;
+      if (!pret) refus = `« ${f.name} » ne peut pas être lue par ton navigateur. Envoie-la en JPEG ou en PNG.`;
+      else if (pret.size > POIDS) refus = `« ${f.name} » dépasse 50 Mo une fois préparée. Envoie-la en JPEG.`;
       else if (plein()) refus = `${PIECES} fichiers et liens au maximum.`;
-      else etat.fichiers.push(f);
+      else if (!cible.some((g) => g.name === pret.name && g.size === pret.size)) cible.push(pret);
     }
     afficher(); changement();
     if (refus) signaler(q, refus);
+    return refus;
+  };
+  // un lot après l'autre ; l'envoi attend etat.travail
+  const prendre = (files) => {
+    const lot = [...files];
+    etat.lots++;
+    etat.travail = etat.travail.then(() => ajouterFichiers(lot)).finally(() => { etat.lots--; });
   };
   input.addEventListener('change', () => { prendre(input.files); input.value = ''; });
   const poser = () => {
@@ -348,10 +377,13 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const etat = $('#etat'), bouton = form.querySelector('button[type="submit"]');
   etat.textContent = '';
-  if (!verifier()) return;
+  bouton.disabled = true;
+  // des photos sont peut-être encore en préparation ; si l'une est refusée, l'avis ne part pas sans elle
+  const refus = (await Promise.all([...pieces.values()].filter((p) => p.lots).map((p) => p.travail))).find(Boolean);
+  if (refus) { etat.textContent = refus; bouton.disabled = false; return; }
+  if (!verifier()) { bouton.disabled = false; return; }
   const b = bouton.getBoundingClientRect();
   window.accBulles?.(b.left + b.width / 2, b.top + b.height / 2, { n: 22, force: 1.2 });
-  bouton.disabled = true;
   bouton.querySelectorAll('span').forEach((s, k) => s.classList.toggle('on', k === 1));
   try {
     const answers = await reponses();

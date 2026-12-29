@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { applyColorMap } from './apply-colors.js';
 import { entree, reduced, doux } from './mouvement.js';
+import { estNu, preparer } from './nudite.js';
 
 const ENVOI = '/api/submit';
 const FICHIER = '/api/upload';
@@ -90,6 +91,7 @@ const nettoyer = async (f) => {
     await img.decode();
     const toile = el('canvas', { width: img.naturalWidth, height: img.naturalHeight });
     toile.getContext('2d').drawImage(img, 0, 0);
+    if (await estNu(toile)) return { nue: true };
     const blob = await new Promise((ok) => toile.toBlob(ok, SORTIES[f.type] || 'image/jpeg', .9));
     return blob && new File([blob], f.name, { type: blob.type });
   } catch (e) { return null; } finally { URL.revokeObjectURL(adresse); }
@@ -100,7 +102,10 @@ const depot = (q) => {
   pieces.set(q.id, etat);
   const input = el('input', { type: 'file', id: `q-${q.id}`, multiple: true, accept: 'image/*,video/*' });
   decrit(input, q);
-  const zone = el('label', { className: 'depot-zone', htmlFor: input.id }, el('strong', { textContent: 'Glisse tes fichiers ici, ou clique pour choisir' }), el('span', { textContent: 'Images, captures, vidéos : 50 Mo par fichier' }));
+  const INFO = 'Images, captures, vidéos : 50 Mo par fichier';
+  const info = el('span', { textContent: INFO });
+  info.setAttribute('role', 'status');
+  const zone = el('label', { className: 'depot-zone', htmlFor: input.id }, el('strong', { textContent: 'Glisse tes fichiers ici, ou clique pour choisir' }), info);
   const liste = el('ul', { className: 'pieces' });
   const lien = el('input', { className: 'saisie', type: 'url', maxLength: 1990, inputMode: 'url', placeholder: '…ou colle un lien : TikTok, YouTube, X, article…' });
   lien.setAttribute('aria-label', 'Lien à ajouter');
@@ -128,7 +133,8 @@ const depot = (q) => {
       const pret = estImage(f) ? await nettoyer(f) : f;
       // « Tout effacer » a été cliqué entre-temps
       if (etat.fichiers !== cible) return;
-      if (!pret) refus = `« ${f.name} » ne peut pas être lue par ton navigateur. Envoie-la en JPEG ou en PNG.`;
+      if (pret?.nue) refus = `« ${f.name} » ressemble à une image de nudité : elle n’est pas acceptée ici.`;
+      else if (!pret) refus = `« ${f.name} » ne peut pas être lue par ton navigateur. Envoie-la en JPEG ou en PNG.`;
       else if (pret.size > POIDS) refus = `« ${f.name} » dépasse 50 Mo une fois préparée. Envoie-la en JPEG.`;
       else if (plein()) refus = `${PIECES} fichiers et liens au maximum.`;
       else if (!cible.some((g) => g.name === pret.name && g.size === pret.size)) cible.push(pret);
@@ -137,11 +143,14 @@ const depot = (q) => {
     if (refus) signaler(q, refus);
     return refus;
   };
+  // la détection se charge pendant que la personne choisit sa photo
+  input.addEventListener('click', () => { preparer().catch(() => {}); }, { once: true });
   // un lot après l'autre ; l'envoi attend etat.travail
   const prendre = (files) => {
     const lot = [...files];
     etat.lots++;
-    etat.travail = etat.travail.then(() => ajouterFichiers(lot)).finally(() => { etat.lots--; });
+    info.textContent = 'On vérifie tes fichiers…';
+    etat.travail = etat.travail.then(() => ajouterFichiers(lot)).finally(() => { if (!--etat.lots) info.textContent = INFO; });
   };
   input.addEventListener('change', () => { prendre(input.files); input.value = ''; });
   const poser = () => {

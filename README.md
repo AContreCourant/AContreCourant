@@ -20,6 +20,7 @@ acontrecourant/                le site, servi sous /acontrecourant (la racine y 
   js/pied.js                   le réglage Tous / Doux / Aucun du pied de page et la mesure de fluidité
   js/mouvement.js              entrée des titres
   js/main.js                   construit le formulaire, garde le brouillon, envoie l'avis
+  js/nudite.js                 repère les images de nudité avant l'envoi, sur l'appareil
   js/legal.js                  affiche une page légale
   js/admin.js                  l'admin
   js/apply-colors.js           applique les deux couleurs choisies dans l'admin

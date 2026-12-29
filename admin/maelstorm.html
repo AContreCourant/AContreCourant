@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin · maëlstorm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/acontrecourant/css/base-ui.css">
+<link rel="stylesheet" href="/acontrecourant/css/acc.css">
+<link rel="stylesheet" href="/acontrecourant/css/acc-admin.css">
+<link rel="stylesheet" href="/admin/css/admin.css">
+<script src="/acontrecourant/js/effets.js"></script>
+</head>
+<body class="admin">
+
+<div class="coque" id="coque" hidden>
+  <aside class="menu-admin" aria-label="Menu admin">
+    <nav class="menu-site" aria-label="Parties du site">
+      <a href="/admin">Menu</a>
+      <a href="/admin/acontrecourant">ACC</a>
+      <a href="/admin/maelstorm" aria-current="page">maëlstorm</a>
+    </nav>
+    <span class="menu-marque">maëlstorm</span>
+    <nav>
+      <button type="button" data-vue="quotidien">Au quotidien</button>
+      <button type="button" data-vue="reglages">Réglages</button>
+    </nav>
+    <div class="menu-bas">
+      <button type="button" id="logout-btn">Se déconnecter</button>
+    </div>
+  </aside>
+
+  <main class="admin-main">
+
+    <section class="vue" data-vue="quotidien">
+      <h1>Au quotidien</h1>
+      <div class="bot-etat pause" id="etat" role="status"></div>
+      <div class="vue" id="plateformes"></div>
+      <div class="admin-card">
+        <h2>Publier un lien</h2>
+        <div class="field">
+          <label class="field-label" for="p-lien">Lien du Short</label>
+          <p class="field-help" id="p-aide">Pour un Short que le bot aurait raté. Il part tout de suite sur Discord, avec la mention du rôle.</p>
+          <div class="ligne-champ">
+            <input class="input" id="p-lien" type="url" autocomplete="off" spellcheck="false" placeholder="https://www.youtube.com/shorts/…" aria-describedby="p-aide">
+            <button type="button" class="btn fin creux" id="p-publier">Publier le Short</button>
+          </div>
+        </div>
+      </div>
+      <div class="admin-card">
+        <h2>Derniers envois</h2>
+        <ul class="envois" id="envois"></ul>
+      </div>
+    </section>
+
+    <section class="vue" data-vue="reglages" hidden>
+      <h1>Réglages</h1>
+      <p class="field-help">À remplir une fois. Tu n’as normalement plus à y toucher.</p>
+      <div class="admin-card">
+        <h2>Salon Discord</h2>
+        <div class="field">
+          <label class="field-label" for="r-webhook">Adresse du webhook</label>
+          <input class="input" id="r-webhook" type="password" autocomplete="off" spellcheck="false" aria-describedby="r-webhook-aide">
+          <p class="field-help" id="r-webhook-aide">Dans Discord : Modifier le salon › Intégrations › Webhooks › Nouveau webhook › Copier l’URL. Crées-en un pour ce bot, différent de celui du forum.</p>
+          <p class="field-help" id="r-webhook-etat"></p>
+        </div>
+        <div class="btn-row"><button type="button" class="btn fin creux" id="r-verifier">Vérifier le webhook</button></div>
+      </div>
+      <div class="vue" id="comptes"></div>
+      <div class="btn-row"><button type="button" class="btn" id="r-enregistrer">Enregistrer les réglages</button></div>
+    </section>
+
+  </main>
+</div>
+
+<p class="toast" id="save-feedback" role="status"></p>
+
+<script type="module" src="/admin/js/maelstorm.js"></script>
+</body>
+</html>

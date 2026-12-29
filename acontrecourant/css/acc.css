@@ -1,15 +1,12 @@
-/* acc.css — À Contre-Courant, posé sur base-ui.css (à charger après lui). L'admin ajoute acc-admin.css.
-   Sombre seulement : les abysses n'ont pas de version claire (guide § 15, 08/12/2026).
-   Les deux réglages du guide : la marque (l'or) et la teinte des gris (le bleu des abysses). */
+/* À charger après base-ui.css. Sombre seulement, pas de version claire (guide § 15) */
 
 :root {
   color-scheme: dark;
-  --brand: oklch(0.827 0.17 84);          /* or #fabb00 */
-  --gray-from: oklch(0.484 0.183 262);    /* bleu #1d55c4 : les gris en prennent la teinte */
-  --gray-tint: 8;                         /* gris très teintés : on est sous l'eau */
+  --brand: oklch(0.827 0.17 84);          /* #fabb00 */
+  --gray-from: oklch(0.484 0.183 262);    /* #1d55c4 */
+  --gray-tint: 8;                         /* ne joue que sur les gris 8 à 12 */
 
-  /* Mêmes crans sombres que base-ui, mais teintés depuis --gray-from au lieu de la marque.
-     Fonds et bords (1 à 7) gardent aussi sa saturation : un bleu vif donne un fond bleu, pas un gris bleuté */
+  /* 1 à 7 : saturation de la couleur choisie, sinon le fond a un aspect grisé */
   --gray-1: oklch(from var(--gray-from) 0.179 calc(c * 0.32) h);
   --gray-2: oklch(from var(--gray-from) 0.213 calc(c * 0.4) h);
   --gray-3: oklch(from var(--gray-from) 0.252 calc(c * 0.45) h);
@@ -23,7 +20,6 @@
   --gray-11: oklch(from var(--gray-from) 0.769 calc(var(--g) * 0.8) h);
   --gray-12: oklch(from var(--gray-from) 0.949 calc(var(--g) * 0.25) h);
 
-  /* Textes sémantiques lisibles sur fond sombre (cran 11 de leur échelle) */
   --danger-11: oklch(0.77 0.12 25);
   --success-11: oklch(0.8 0.12 150);
 
@@ -31,10 +27,8 @@
   --font: Manrope, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 :root[data-theme] { color-scheme: dark; }
-/* Un site se lit comme un document : le geste « tirer pour rafraîchir » reste permis */
+/* garde le geste « tirer pour rafraîchir » */
 html { overscroll-behavior: auto; }
-
-/* ---------- Page ---------- */
 
 /* Sans ça, padding et bord s'ajoutent à width: 100 % et les champs débordent de leur carte */
 *, *::before, *::after { box-sizing: border-box; }
@@ -42,7 +36,6 @@ p { margin: 0; }
 
 body {
   --bg: var(--canvas);
-  /* la lumière descend de la surface : un dégradé tiré du canvas, pas une couleur en plus */
   background: var(--canvas) linear-gradient(180deg, oklch(from var(--canvas) calc(l + 0.1) calc(c + 0.05) h), var(--canvas) 44rem) no-repeat;
   color: var(--gray-12);
   font: 400 var(--step-0) / 1.55 var(--font);
@@ -58,8 +51,6 @@ button { font: inherit; color: inherit; }
 .page { position: relative; z-index: 1; inline-size: min(46rem, 100% - 2 * var(--space-s-m)); margin-inline: auto; padding-block-end: var(--space-xl); }
 .skip { position: fixed; inset: -4rem auto auto var(--space-s); z-index: 60; padding: var(--space-2xs) var(--space-s); border-radius: 999px; background: var(--gray-12); color: var(--gray-1); font-weight: 600; text-decoration: none; }
 .skip:focus { top: var(--space-s); }
-
-/* ---------- Boutons ---------- */
 
 /* Une seule action pleine par écran (.btn) ; le reste est discret (.btn.creux) */
 .btn {
@@ -78,8 +69,6 @@ button { font: inherit; color: inherit; }
   .btn.creux:hover { background: var(--accent-3); }
 }
 
-/* ---------- En-tête : la seule entrée marquante de la page ---------- */
-
 .entete { display: grid; justify-items: center; gap: var(--space-xs); padding: var(--space-xl-2xl) 0 var(--space-l); text-align: center; }
 .entete h1 { font-size: var(--step-5); line-height: 1.1; }
 .entete .filet { inline-size: 7rem; block-size: 1px; background: linear-gradient(90deg, transparent, var(--accent-9), transparent); }
@@ -88,7 +77,6 @@ button { font: inherit; color: inherit; }
 .sous-titre { font-size: var(--step-1); font-weight: 600; color: var(--gray-12); }
 .intro { max-inline-size: 58ch; color: var(--gray-11); white-space: pre-line; }
 .entete .btn { margin-block-start: var(--space-2xs); }
-/* Titre dévoilé par un masque (700 ms, courbe signature), puis le reste en simple fondu, décalages irréguliers */
 .entete h1 { clip-path: inset(0); transition: clip-path var(--dur-6) var(--ease-out); @starting-style { clip-path: inset(0 50% 0 50%); } }
 .entete > :not(h1) { transition: opacity 500ms var(--ease-out); @starting-style { opacity: 0; } }
 .entete > .filet { transition-delay: 180ms; }
@@ -99,10 +87,7 @@ button { font: inherit; color: inherit; }
 :root:is([data-motion="doux"], [data-motion="reduced"]) .entete h1 { transition: none; }
 @media (prefers-reduced-motion: reduce) { :root:not([data-motion]) .entete h1 { transition: none; } }
 
-/* ---------- Formulaire ---------- */
-
 .avis { display: grid; gap: var(--space-m); margin: 0; }
-/* Une question = une carte surélevée : pas de bordure, une ombre */
 .question {
   display: grid; gap: var(--space-xs); min-inline-size: 0; margin: 0;
   padding: 16px 24px 24px; border: 0; border-radius: 16px;
@@ -119,7 +104,7 @@ fieldset.question > legend + * { clear: left; }
 .question-erreur { display: flex; gap: var(--space-2xs); align-items: flex-start; font-size: var(--step-n1); font-weight: 600; color: var(--danger-11); }
 .question-erreur svg { inline-size: 1.1em; block-size: 1.1em; flex: none; margin-block-start: .2em; }
 
-/* Champs : même matériau que la carte, identifiés par un bord à 3:1 (gris 9) */
+/* bord en gris 9 : contraste de 3:1 avec la carte */
 .saisie, .input {
   inline-size: 100%; min-inline-size: 0; min-block-size: 48px; padding: 10px 12px;
   border: 1px solid var(--gray-9); border-radius: 10px; background: var(--raised); color: var(--gray-12);
@@ -137,7 +122,6 @@ select:is(.saisie, .input) { appearance: none; padding-inline-end: 40px; cursor:
   background: var(--raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a6b6dc' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 12px center no-repeat; }
 .autre { margin-block-start: var(--space-3xs); }
 
-/* Choix uniques ou multiples : des pastilles, sélection au cran 4 de l'or */
 .choix { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
 .pilule, .theme-chip {
   display: inline-flex; align-items: center; gap: var(--space-2xs); min-block-size: 44px; padding: 6px 16px 6px 12px;
@@ -156,7 +140,6 @@ select:is(.saisie, .input) { appearance: none; padding-inline-end: 40px; cursor:
 .pilule:active, .theme-chip:active { scale: .97; }
 @media (hover: hover) and (pointer: fine) { .pilule:not(:has(input:checked)):hover, .theme-chip:not([aria-pressed="true"]):hover { background: var(--accent-3); } }
 
-/* Pièces jointes : la zone de dépôt est en creux, les fichiers ajoutés sont des lignes d'une même liste */
 .depot { display: grid; gap: var(--space-2xs); }
 .depot input[type="file"] { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
 .depot-zone { display: grid; justify-items: center; gap: var(--space-3xs); padding: var(--space-m) var(--space-s); border: 1px dashed var(--gray-9); border-radius: 10px; background: var(--recessed); text-align: center; cursor: pointer; transition: background-color var(--dur-1) ease, border-color var(--dur-1) ease; }
@@ -184,7 +167,6 @@ select:is(.saisie, .input) { appearance: none; padding-inline-end: 40px; cursor:
 .retirer:active, .icon-btn:active { background: var(--accent-4); scale: .97; }
 @media (hover: hover) and (pointer: fine) { :is(.retirer, .icon-btn):hover { background: var(--accent-3); color: var(--gray-12); } }
 
-/* Accords : un seul groupe, des filets entre les cases */
 .accords { display: grid; gap: var(--space-s); }
 .accords h2 { font-size: var(--step-2); }
 .accord { display: grid; gap: var(--space-2xs); }
@@ -204,7 +186,7 @@ select:is(.saisie, .input) { appearance: none; padding-inline-end: 40px; cursor:
 .etat { max-inline-size: 46ch; font-weight: 600; color: var(--danger-11); }
 .etat:empty { display: none; }
 
-/* Jauge des questions restantes : une jauge n'est pas un mouvement, elle reste à tous les niveaux */
+/* la jauge reste même avec les effets sur Aucun */
 .suite {
   --p: 0; position: fixed; z-index: 30; right: max(var(--space-s), env(safe-area-inset-right)); bottom: calc(var(--space-s) + env(safe-area-inset-bottom));
   display: grid; place-items: center; inline-size: 56px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
@@ -217,8 +199,6 @@ select:is(.saisie, .input) { appearance: none; padding-inline-end: 40px; cursor:
 .suite svg { inline-size: 20px; block-size: 20px; }
 .suite.visible { opacity: 1; translate: 0 0; pointer-events: auto; }
 :root:is([data-motion="doux"], [data-motion="reduced"]) .suite { translate: none; }
-
-/* ---------- Avis envoyé : le moment de réussite, on peut se faire plaisir ---------- */
 
 .envoye { display: grid; justify-items: center; gap: var(--space-s); min-block-size: 80svh; align-content: center; padding: var(--space-xl) 0; text-align: center; }
 .envoye h2 { font-size: var(--step-5); }
@@ -233,7 +213,7 @@ select:is(.saisie, .input) { appearance: none; padding-inline-end: 40px; cursor:
 .btl-verre path:first-child { fill: oklch(from var(--gray-11) l c h / .14); stroke: oklch(from var(--gray-11) l c h / .6); stroke-width: 1.5; }
 .btl-bague { fill: oklch(from var(--gray-11) l c h / .2); stroke: oklch(from var(--gray-11) l c h / .6); stroke-width: 1.5; }
 .btl-reflet { fill: none; stroke: oklch(1 0 0 / .35); stroke-width: 3; stroke-linecap: round; }
-/* le parchemin et le bouchon gardent leurs couleurs : c'est une illustration */
+/* couleurs en dur : c'est une illustration */
 .btl-rouleau { left: 16%; inline-size: 36%; top: 38%; block-size: 24%; border-radius: 3px; background: linear-gradient(180deg, #b9a57a, #fbf8f0 35%, #e8dcc0 70%, #a8956a); }
 .btl-rouleau::after { content: ""; position: absolute; left: 46%; inline-size: 8%; top: -6%; bottom: -6%; border-radius: 1px; background: var(--accent-9); }
 .btl-bouchon { left: 90.4%; inline-size: 8%; top: 39%; block-size: 22%; border-radius: 2px 5px 5px 2px; background: linear-gradient(180deg, #c99a62, #9a6b3a); box-shadow: inset -3px 0 0 oklch(0 0 0 / .15); }
@@ -245,21 +225,16 @@ select:is(.saisie, .input) { appearance: none; padding-inline-end: 40px; cursor:
 @keyframes flotte { 0%, 100% { translate: 0 0; rotate: -2deg; } 50% { translate: 0 -8px; rotate: 2deg; } }
 :root[data-motion="full"] .btl.au-large { animation: flotte 4s var(--ease-in-out) 3; }
 
-/* ---------- Pied de page et réglage des effets ---------- */
-
 .pied { position: relative; z-index: 1; display: grid; justify-items: center; gap: var(--space-xs); padding: var(--space-l) var(--space-s-m) var(--space-m); font-size: var(--step-n1); color: var(--gray-11); text-align: center; }
 .pied nav { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-3xs) var(--space-m); }
 .pied a { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--gray-11); }
 .pied a[aria-current="page"] { color: var(--gray-12); font-weight: 600; text-decoration: none; }
 .pied-texte { white-space: pre-line; }
-/* Tous / Doux / Aucun : une piste en creux (rayon 12, padding 3), segments au rayon concentrique de 9 */
 .effets { display: inline-flex; align-items: center; gap: var(--space-xs); }
 .effets-piste { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--recessed); box-shadow: var(--shadow-recessed); }
 .effets-piste button { min-block-size: 36px; padding: 4px 14px; border: 0; border-radius: 9px; background: transparent; color: var(--gray-11); font-size: var(--step-n1); cursor: pointer; transition: background-color var(--dur-1) ease, color var(--dur-1) ease; }
 .effets-piste button[aria-pressed="true"] { background: var(--raised); box-shadow: var(--shadow-raised); color: var(--gray-12); font-weight: 600; }
 @media (hover: hover) and (pointer: fine) { .effets-piste button:not([aria-pressed="true"]):hover { color: var(--gray-12); } }
-
-/* ---------- Pages légales ---------- */
 
 .retour { display: inline-flex; align-items: center; gap: var(--space-3xs); min-block-size: 44px; padding-inline: 8px 12px; margin-inline-start: -8px; border-radius: 10px; color: var(--gray-12); text-decoration: none; transition: background-color var(--dur-1) ease; }
 .retour svg { inline-size: 1.1em; block-size: 1.1em; }
@@ -274,11 +249,9 @@ select:is(.saisie, .input) { appearance: none; padding-inline-end: 40px; cursor:
 .legal h2:first-child { margin-block-start: 0; }
 .legal h3 { margin-block-start: var(--space-3xs); font: 600 var(--step-1) var(--font); }
 
-/* ---------- Fond : rayons de lumière et bulles ---------- */
-
 .fond { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .fond::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 70% 45% at 50% -8%, oklch(from var(--gray-from) l c h / .3), transparent 70%); }
-/* Rayons et bulles bougent en boucle seulement en « Tous » ; le réglage d'effets du pied de page sert de pause */
+/* en boucle seulement sur Tous : le réglage du pied de page sert de pause */
 .rayon { position: absolute; top: -12%; inline-size: 7rem; block-size: 130%; background: linear-gradient(180deg, oklch(from var(--gray-from) 0.8 calc(c * 0.6) h / .16), transparent 65%); filter: blur(10px); opacity: .5; rotate: 8deg; transform-origin: 50% 0;
   transition: opacity 900ms ease; @starting-style { opacity: 0; } }
 .rayon:nth-child(1) { left: 8%; }
@@ -295,7 +268,6 @@ select:is(.saisie, .input) { appearance: none; padding-inline-end: 40px; cursor:
 :root[data-motion="full"] .rayon:nth-child(4) { animation-delay: -8s; }
 :root:not([data-motion="full"]) .bulle { display: none; }
 
-/* Gerbes de bulles (envoi, mot secret) : jouées par fond.js, jamais en « Aucun » */
 .eclats { position: fixed; inset: 0; z-index: 50; overflow: hidden; pointer-events: none; }
 .eclat { position: absolute; border-radius: 50%; border: 1.5px solid oklch(1 0 0 / .8); background: radial-gradient(circle at 32% 30%, oklch(1 0 0 / .6), transparent 55%); }
 

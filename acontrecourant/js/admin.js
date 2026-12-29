@@ -11,7 +11,7 @@ const pluriel = (n, mot, pl = mot + 's') => `${n} ${n > 1 ? pl : mot}`;
 const CHOIX = ['select', 'radio', 'checkbox'];
 const TEXTE = ['short_text', 'long_text', 'email'];
 
-// deux réglages : la marque et la teinte des gris, le reste de la palette en découle (mêmes clés qu'avant en base)
+// les clés gardent leur ancien nom en base
 const COULEURS = {
   brand: { key: 'color_gold', css: '--brand', defaut: '#fabb00' },
   gray: { key: 'color_blue_bg', css: '--gray-from', defaut: '#1d55c4' },
@@ -154,7 +154,6 @@ const titreDe = (s) => { const q = questions.find((x) => x.is_email_title); retu
 const date = (s, long = true) => new Date(s.created_at).toLocaleString('fr-FR', long ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' });
 
 
-// résumé : une carte par question, l'affichage se règle depuis la carte
 const optionsResume = (type) => CHOIX.includes(type) ? [['bars', 'Barres'], ['pie', 'Camembert'], ['hidden', 'Masquée']]
   : TEXTE.includes(type) ? [['wordcloud', 'Nuage de mots'], ['list', 'Liste'], ['hidden', 'Masquée']]
   : [['visible', 'Visible'], ['hidden', 'Masquée']];
@@ -298,7 +297,7 @@ const detail = (s) => {
   $(`#results-table-wrap tr[data-id="${s.id}"]`)?.classList.add('selected');
 };
 
-// réglages Discord : le webhook part au serveur et n'en revient jamais
+// le webhook part au serveur et n'en revient jamais
 const chargerDiscord = async () => {
   const { webhook, tags, site } = await (await api('?resource=discord')).json();
   $('#d-webhook').value = '';
@@ -307,7 +306,7 @@ const chargerDiscord = async () => {
   $('#d-webhook-etat').textContent = webhook ? 'Une adresse est enregistrée. Gardée sur le serveur, jamais visible côté site public.' : 'Aucune adresse enregistrée : le bouton Publier ne marchera pas.';
   const licence = questions.find((q) => q.is_email_category), support = questions.find((q) => q.is_support);
   const options = (q) => (q?.options || []).map((o) => o.label);
-  // une seule liste de tags : les licences (avec Autre pour celles tapées à la main), puis les supports
+  // Autre sert aux licences tapées à la main
   const noms = [...new Set([...options(licence).filter((n) => n.trim().toLowerCase() !== 'autre'), 'Autre', ...options(support)])];
   $('#d-tags').innerHTML = noms.map((n, i) => `<div class="field"><label class="field-label" for="d-tag-${i}">${esc(n)}</label><input class="input" id="d-tag-${i}" data-licence="${esc(n)}" inputmode="numeric" placeholder="Identifiant du tag" value="${esc(tags[n] || '')}"></div>`).join('');
   const titre = questions.find((q) => q.is_email_title);
@@ -331,7 +330,7 @@ $('#d-verifier').addEventListener('click', async () => {
   dire(`Webhook « ${nom} » joignable.`);
 });
 
-// publier dans le forum : deux clics, comme la suppression, car le post est public
+// deux clics : le post est public
 const publier = $('#results-publish');
 let courant = null, confirme = 0;
 const boutonPublier = (s) => {
@@ -358,7 +357,7 @@ publier.addEventListener('click', async () => {
   if (courant === s) boutonPublier(s);
 });
 
-// supprimer un avis : définitif, donc deux clics aussi
+// deux clics : c'est définitif
 const supprimer = $('#results-delete');
 let suppression = 0;
 const boutonSupprimer = () => {
@@ -482,7 +481,6 @@ const ligne = (q, i) => {
   f('.move-up').addEventListener('click', () => deplacer(q, -1));
   f('.move-down').addEventListener('click', () => deplacer(q, 1));
 
-  // suppression en deux clics, sans fenêtre de confirmation
   const sup = f('.delete-btn'), icone = [...sup.childNodes];
   sup.addEventListener('click', async () => {
     if (q.id && !sup.classList.contains('confirmer')) {

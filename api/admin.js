@@ -40,7 +40,7 @@ const legales = async (req, res, { slug }) => {
   relayer(res, await rest(`legal_pages?slug=eq.${encodeURIComponent(slug)}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ title, content, updated_at: maintenant() }) }));
 };
 
-// supprime un avis et ses fichiers ; les fichiers d'abord, pour pouvoir recommencer si ça échoue
+// les fichiers d'abord, pour pouvoir recommencer si ça échoue
 const supprimerAvis = async (req, res, { id }) => {
   if (!id) return res.status(400).json({ error: 'id manquant' });
   const cible = `submissions?id=eq.${encodeURIComponent(id)}`;
@@ -63,7 +63,6 @@ const avis = async (req, res, params) => {
   relayer(res, await rest('submissions?select=*&order=created_at.desc'));
 };
 
-// le logo arrive en data URL, part dans le bucket site-assets, et son adresse dans site_content
 const logo = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).end();
   const { filename, dataUrl } = corps(req);
@@ -75,9 +74,8 @@ const logo = async (req, res) => {
   relayer(res, await rest('site_content?key=eq.logo_url', { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ value: `${URL_SUPABASE}/storage/v1/object/public/site-assets/${nom}`, updated_at: maintenant() }) }));
 };
 
-// réglages Discord : enregistrés dans la table privée reglages, les variables Vercel servent de secours
+// table reglages d'abord, variables Vercel en secours
 const WEBHOOK = /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
-// ajoute https:// s'il manque ; renvoie '' si ce n'est pas une adresse
 const adresse = (v) => {
   const t = String(v || '').trim();
   if (!t || /\s/.test(t) || t.length > 200) return '';
@@ -123,7 +121,7 @@ const discord = async (req, res, { action }) => {
   res.json({ ok: true });
 };
 
-// mots interdits dans les avis : gardés dans reglages, jamais dans site_content que tout le monde peut lire
+// dans reglages, pas dans site_content que tout le monde peut lire
 const mots = async (req, res) => {
   if (req.method === 'GET') {
     const r = await rest('reglages?select=value&key=eq.mots_interdits');
@@ -137,15 +135,14 @@ const mots = async (req, res) => {
   relayer(res, await ecrire('mots_interdits', [...new Set(c.mots.map((m) => String(m).trim()).filter(Boolean))]));
 };
 
-// publie un avis dans le forum avis-contre-courant par le webhook, une seule fois
 const texte = (v) => (Array.isArray(v) ? v.join(', ') : typeof v === 'string' ? v.trim() : '');
 const coupe = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
 
-// même mise en page que les messages du serveur, sans la police : parchemin, ↠ pour la question, ➥ pour la réponse
+// même mise en page que les messages du serveur Discord
 const PARCHEMIN = '●▬▬▬▬▬▬▬▬▬▬▬▬▬๑۩۩๑▬▬▬▬▬▬▬▬▬▬▬▬▬●';
 const ETOILES = '⚘    ✧  　 ⋆ · 　 *           ˚ ˚ 　　 ✦           ·             .             °        ⋆          ·        ✵    · ';
 const LARGEUR = 72;
-// coupe aux espaces pour ne pas dépasser le parchemin ; la suite repart au bord, comme dans le code du navire
+// coupe aux espaces pour ne pas dépasser le parchemin
 const aLaLigne = (debut, t) => t.split('\n').map((ligne, i) => {
   let cur = i ? '' : debut;
   const out = [];
@@ -179,10 +176,10 @@ const publier = async (req, res, { id }) => {
   if (qs.some((q) => q.type === 'consent' && a[q.id] === false)) return res.status(403).json({ error: 'La personne n’a pas donné son accord' });
 
   const titreQ = qs.find((q) => q.is_email_title), licenceQ = qs.find((q) => q.is_email_category), supportQ = qs.find((q) => q.is_support);
-  // « Autre » précisé à la main arrive déjà remplacé par le texte libre (Pokémon…)
+  // « Autre » est déjà remplacé par le texte tapé
   const licence = texte(a[licenceQ?.id]);
   const titre = [texte(a[titreQ?.id]) || 'Avis à contre-courant', licence].filter(Boolean).join(' - ');
-  // seulement les réponses écrites cochées « Dans le post Discord » : ni l'e-mail, ni les fichiers, ni les cases
+  // jamais l'e-mail, les fichiers ni les cases
   const blocs = qs.filter((q) => ![titreQ, licenceQ, supportQ].includes(q) && ['short_text', 'long_text'].includes(q.type) && q.in_post !== false && texte(a[q.id]))
     .map((q) => `↠ **${sansNumero(q.label)}**\n${aLaLigne('       ➥ ', sansMarkdown(texte(a[q.id])))}`);
   const lien = site || adresse(process.env.SITE_URL);

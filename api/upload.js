@@ -1,10 +1,9 @@
-// donne au navigateur une adresse d'envoi à usage unique pour une pièce jointe
 const crypto = require('crypto');
 const { stockage, pret } = require('./_lib/supabase');
 const { depasse } = require('./_lib/limite');
 
 const MAX = 50 * 1024 * 1024;
-// l'extension vient du type, jamais du nom du fichier, qui peut trahir son auteur ; type inconnu : pas d'extension
+// l'extension vient du type : le nom du fichier peut trahir son auteur
 const EXTENSIONS = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp', 'image/avif': '.avif', 'image/heic': '.heic', 'image/heif': '.heif' };
 
 module.exports = async (req, res) => {

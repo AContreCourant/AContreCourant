@@ -1,4 +1,4 @@
-// cherche des mots entiers, sans tenir compte des majuscules, des accents ni de la ponctuation
+// l'espace de chaque côté force les mots entiers : « con » ne bloque pas « concert »
 const simplifier = (t) => ` ${String(t).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 
 const contientInterdit = (textes, mots) => {

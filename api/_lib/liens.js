@@ -1,6 +1,6 @@
-// repère les sites adultes avec le filtre familial de Cloudflare, qui ne reçoit que le nom du site
+// Cloudflare ne reçoit que le nom du site, jamais l'avis
 const FILTRE = 'https://family.cloudflare-dns.com/dns-query?type=A&name=';
-// sans https://, seulement les fins courantes : « fini.Puis » n'est pas un site
+// sans https://, on limite aux extensions courantes : « fini.Puis » n'est pas un site
 const LIEN = /https?:\/\/(?:[^\s/@]+@)?((?:[a-z0-9-]+\.)+[a-z]{2,})/gi;
 const NU = /(?<![\p{L}\p{N}@._/-])((?:[a-z0-9-]+\.)+(?:com|net|org|fr|tv|xxx|porn|sex|adult|cam|cc|info|eu|ru))(?![\p{L}\p{N}@-])/giu;
 

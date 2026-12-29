@@ -66,7 +66,6 @@ const saisie = (q) => {
   return decrit(el('input', { className: 'saisie', id, name: q.id, type: 'text', maxLength: LONGUEURS.short_text, autocomplete: 'off' }), q);
 };
 
-// option « Autre » : un petit champ libre apparaît quand elle est choisie
 const autre = (q, choisie, source) => {
   if (!(q.options || []).some(estAutre)) return null;
   const champ = el('input', { className: 'saisie autre', id: `q-${q.id}-autre`, type: 'text', placeholder: 'Précise…', maxLength: 200, hidden: true });
@@ -80,7 +79,7 @@ const autre = (q, choisie, source) => {
   return champ;
 };
 
-// redessiner une image la débarrasse de ses métadonnées (GPS, appareil, date) ; un format absent d'ici ressort en JPEG
+// redessiner l'image retire ses métadonnées (GPS, appareil, date) ; les autres formats ressortent en JPEG
 const SORTIES = { 'image/png': 'image/png', 'image/svg+xml': 'image/png', 'image/webp': 'image/webp', 'image/avif': 'image/webp' };
 // Windows ne donne pas toujours de type aux photos HEIC
 const estImage = (f) => f.type.startsWith('image/') || /\.hei[cf]$/i.test(f.name);
@@ -92,7 +91,7 @@ const nettoyer = async (f) => {
     const toile = el('canvas', { width: img.naturalWidth, height: img.naturalHeight });
     toile.getContext('2d').drawImage(img, 0, 0);
     if (await estNu(toile)) return { nue: true };
-    // un GIF redessiné perdrait son animation : il part tel quel (un autre format renommé en .gif, non)
+    // un GIF redessiné perd son animation, donc il part tel quel ; GIF8 écarte une photo renommée en .gif
     if (f.type === 'image/gif' && (await f.slice(0, 4).text()) === 'GIF8') return f;
     const blob = await new Promise((ok) => toile.toBlob(ok, SORTIES[f.type] || 'image/jpeg', .9));
     return blob && new File([blob], f.name, { type: blob.type });
@@ -146,9 +145,9 @@ const depot = (q) => {
     if (refus) signaler(q, refus);
     return refus;
   };
-  // la détection se charge pendant que la personne choisit sa photo
+  // chargé dès le clic, pour ne pas attendre une fois la photo choisie
   input.addEventListener('click', () => { preparer().catch(() => {}); }, { once: true });
-  // un lot après l'autre ; l'envoi attend etat.travail
+  // l'envoi attend etat.travail
   const prendre = (files) => {
     const lot = [...files];
     etat.lots++;
@@ -224,7 +223,6 @@ const construire = () => {
 };
 
 
-// brouillon : tout sauf les fichiers, gardé localement jusqu'à l'envoi
 const lireValeurs = () => {
   const v = {};
   for (const q of questions) {
@@ -354,7 +352,6 @@ const valeurAutre = (q, v) => {
   if (!oA || !libre) return v;
   return Array.isArray(v) ? v.map((x) => (x === oA.value ? libre : x)) : v === oA.value ? libre : v;
 };
-// envoie du JSON ; si le serveur refuse, son explication est montrée à la personne
 const poster = async (chemin, corps) => {
   const res = await fetch(chemin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
   if (res.ok) return res.json();
@@ -379,7 +376,7 @@ const reponses = async (avecFichiers = true) => {
     else if (q.type === 'file') {
       const p = pieces.get(q.id), urls = [];
       if (!avecFichiers) { r[q.id] = p.liens; continue; }
-      // un fichier déjà parti ne repart pas quand on réessaie
+      // évite de renvoyer la même photo en boucle quand on réessaie
       for (const f of p.fichiers) urls.push(f.enLigne ||= await televerser(f));
       r[q.id] = urls.length || p.liens.length ? [...urls, ...p.liens] : null;
     } else r[q.id] = form.elements[q.id]?.value || '';
@@ -392,7 +389,7 @@ form.addEventListener('submit', async (e) => {
   const etat = $('#etat'), bouton = form.querySelector('button[type="submit"]');
   etat.textContent = '';
   bouton.disabled = true;
-  // des photos sont peut-être encore en préparation ; si l'une est refusée, l'avis ne part pas sans elle
+  // attend les photos en cours : si l'une est refusée, l'avis ne part pas sans elle
   const refus = (await Promise.all([...pieces.values()].filter((p) => p.lots).map((p) => p.travail))).find(Boolean);
   if (refus) { etat.textContent = refus; bouton.disabled = false; return; }
   if (!verifier()) { bouton.disabled = false; return; }
@@ -400,7 +397,7 @@ form.addEventListener('submit', async (e) => {
   window.accBulles?.(b.left + b.width / 2, b.top + b.height / 2, { n: 22, force: 1.2 });
   bouton.querySelectorAll('span').forEach((s, k) => s.classList.toggle('on', k === 1));
   try {
-    // les textes et les liens sont contrôlés d'abord : un avis refusé n'envoie aucun fichier
+    // textes et liens d'abord : un avis refusé ne doit envoyer aucun fichier
     if ([...pieces.values()].some((p) => p.fichiers.length)) await poster(ENVOI, { answers: await reponses(false), verifier: true });
     const answers = await reponses();
     await poster(ENVOI, { answers });
@@ -409,7 +406,6 @@ form.addEventListener('submit', async (e) => {
     await partir(titreQ ? String(answers[titreQ.id] || '') : '');
   } catch (err) {
     etat.textContent = err.explication || 'L’envoi n’a pas abouti. Vérifie ta connexion et réessaie : tes réponses sont toujours là.';
-    // le serveur dit quelles questions bloquent
     const boites = questions.flatMap((q) => { const r = err.refus?.find((x) => x.id === q.id); return r ? [signaler(q, r.message)] : []; });
     boites[0]?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' });
   }
@@ -420,7 +416,6 @@ form.addEventListener('input', changement);
 form.addEventListener('change', changement);
 
 
-// l'avis se roule, descend dans la bouteille, le bouchon se met, et elle prend le large
 const btl = $('#btl');
 const boucherBouteille = () => {
   btl.classList.remove('ouverte', 'au-large');
@@ -475,7 +470,7 @@ $('#encore').addEventListener('click', () => {
 });
 
 
-// petit secret : tape « sirène » n'importe où
+// easter egg : taper « sirène » hors d'un champ
 let tape = '';
 const sansAccents = (s) => s.normalize('NFD').replace(/\p{M}/gu, '');
 console.log('%cUne voix chante sous la surface…', 'font: italic 600 15px Georgia, serif; color: #fabb00');

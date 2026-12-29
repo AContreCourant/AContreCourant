@@ -1,8 +1,8 @@
-// repère les images de nudité sur l'appareil : la photo n'est envoyée à personne
+// tout se passe sur l'appareil : la photo n'est envoyée à personne
 const SEUIL = .8, ATTENTE = 20000;
 const DEPS = '?deps=@tensorflow/tfjs@4.22.0';
 
-// chargé seulement quand quelqu'un va ajouter un fichier
+// lourd, donc chargé seulement si quelqu'un ajoute un fichier
 let modele = null;
 const charger = async () => {
   const [{ load }, { MobileNetV2Model }] = await Promise.all([
@@ -15,7 +15,7 @@ const charger = async () => {
 export const preparer = () => (modele ||= charger().catch((e) => { modele = null; throw e; }));
 const scores = async (image) => (await preparer()).classify(image);
 
-// « Sexy » (maillot, cosplay…) ne compte pas. Détection en panne ou trop lente : l'image passe
+// Sexy (maillot, cosplay) ne bloque pas ; en panne ou trop lent, l'image passe
 export const estNu = async (image) => {
   let minuteur;
   try {

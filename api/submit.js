@@ -1,5 +1,4 @@
-// contrôle et enregistre un avis, puis prévient par e-mail si Resend est configuré.
-// les pièces jointes partent du navigateur vers le bucket attachments, avec une adresse donnée par upload.js
+// les fichiers n'arrivent pas ici : le navigateur les envoie au bucket attachments, voir upload.js
 const { rest, pret } = require('./_lib/supabase');
 const { depasse } = require('./_lib/limite');
 const { contientInterdit } = require('./_lib/mots');
@@ -14,7 +13,7 @@ const html = (v) => {
   return esc(texte(v)).replace(/\n/g, '<br>');
 };
 
-// ce que chaque type de question accepte ; les mêmes longueurs sont posées sur les champs dans main.js
+// mêmes longueurs dans main.js : changer les deux
 const LONGUEURS = { short_text: 500, long_text: 10000, email: 254 };
 const estAutre = (o) => (o?.label || '').trim().toLowerCase() === 'autre';
 const choix = (q, v) => typeof v === 'string' && v.length <= 500 && (q.options || []).some((o) => o.value === v || estAutre(o));
@@ -28,7 +27,6 @@ const accepte = (q, v) => {
 };
 const vide = (v) => v === undefined || v === null || v === false || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
 
-// ne garde que les questions du formulaire ; renvoie null si une réponse ne va pas
 const controler = (qs, brut) => {
   const propres = {};
   for (const q of qs) {
@@ -42,7 +40,6 @@ const controler = (qs, brut) => {
   return propres;
 };
 
-// ce que la personne a tapé elle-même : les champs texte et les « Autre » précisés
 const textesLibres = (qs, answers) => qs.flatMap((q) => {
   if (LONGUEURS[q.type]) return [answers[q.id]];
   if (!['select', 'radio', 'checkbox'].includes(q.type)) return [];
@@ -55,7 +52,7 @@ const lireInterdits = async () => {
   return Array.isArray(ligne?.value) ? ligne.value : [];
 };
 
-// dit quelle question bloque et pourquoi, jamais quel mot
+// dit quelle question bloque, jamais quel mot
 const refuser = async (q, answers, interdits) => {
   const textes = textesLibres([q], answers);
   if (contientInterdit(textes, interdits)) return { id: q.id, message: 'Cette réponse contient un terme qui n’est pas accepté ici. Reformule-la.' };
@@ -97,7 +94,7 @@ module.exports = async (req, res) => {
   const brut = req.body?.answers;
   if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return res.status(400).json({ error: 'answers manquant' });
 
-  // avant d'envoyer ses fichiers, le navigateur fait contrôler les textes et les liens : rien n'est enregistré
+  // premier passage avant l'envoi des fichiers : on vérifie, on n'enregistre rien
   const essai = req.body.verifier === true;
 
   // un compteur en panne ne doit pas faire perdre un avis
@@ -110,7 +107,7 @@ module.exports = async (req, res) => {
   const answers = controler(qs, brut);
   if (!answers) return res.status(400).json({ error: 'Une réponse manque ou n’est pas valable. Recharge la page et vérifie : tes textes sont gardés.' });
 
-  // liste illisible : l'avis passe quand même, il sera relu avant toute publication
+  // liste en panne : l'avis passe, il est relu avant d'être publié
   const interdits = await lireInterdits().catch((e) => { console.error('Mots interdits :', e.message); return []; });
   const refus = (await Promise.all(qs.map((q) => refuser(q, answers, interdits)))).filter(Boolean);
   if (refus.length) return res.status(400).json({ error: 'Ton avis ne peut pas être envoyé en l’état. Corrige ce qui est signalé en rouge et réessaie : tes réponses sont toujours là.', refus });

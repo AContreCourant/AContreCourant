@@ -20,7 +20,7 @@ module.exports = {
   nom: 'Lives Twitch',
   texte: '{role} Le live commence : {titre}\n{jeu}\n{lien}',
   variables: ['titre', 'lien', 'jeu', 'role'],
-  exemple: { titre: 'Titre du live', lien: 'https://www.twitch.tv/…', jeu: 'Nom du jeu' },
+  exemple: (pseudo) => ({ titre: 'Titre du live', lien: `https://www.twitch.tv/${pseudo || '…'}`, jeu: 'Nom du jeu' }),
   delai: 6,
   compte: {
     label: 'Pseudo Twitch',

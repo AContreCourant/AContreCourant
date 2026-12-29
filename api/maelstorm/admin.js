@@ -38,7 +38,7 @@ const etat = async (req, res) => {
     envois: envois.map((e) => ({ ...e, aVerifier: e.etat === 'reserve' && minutesDepuis(e.date) > 1 })),
     plateformes: PLATEFORMES.map((p, i) => ({
       cle: p.cle, nom: p.nom, variables: p.variables, compte: p.compte, aideRole: p.aideRole,
-      exemple: { ...p.exemple, ...derniers[i][0] },
+      exemple: { ...p.exemple(r[`${p.cle}_compte`]), ...derniers[i][0] },
       valeurs: { actif: !!r[`${p.cle}_actif`], texte: r[`${p.cle}_texte`], compte: r[`${p.cle}_compte`] || '', role: r[`${p.cle}_role`] || '', delai: r[`${p.cle}_delai`] ?? null },
     })),
   });
@@ -100,9 +100,12 @@ const ACTIONS = {
   // le texte vient du champ, même pas encore enregistré
   test: async (c) => {
     const p = plateforme(c.plateforme), r = await reglagesPrets();
-    const [dernier] = await base(`${TABLE}?select=titre,lien&plateforme=eq.${p.cle}&order=date.desc,id.desc&limit=1`);
+    let [video] = await base(`${TABLE}?select=titre,lien&plateforme=eq.${p.cle}&order=date.desc,id.desc&limit=1`);
+    // rien d'enregistré encore : on demande à la plateforme, sinon un exemple
+    const compte = r[`${p.cle}_compte`];
+    if (!video && compte) [video] = await p.chercher(r).catch(() => []);
     const texte = String(c.texte || '').trim().slice(0, 1500) || r[`${p.cle}_texte`];
-    await envoyer(r.webhook, composer(texte, { ...p.exemple, ...dernier }, r[`${p.cle}_role`]), { test: true });
+    await envoyer(r.webhook, composer(texte, { ...p.exemple(compte), ...video }, r[`${p.cle}_role`]), { test: true });
   },
 
   publier: async (c) => {

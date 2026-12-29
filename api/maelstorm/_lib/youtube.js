@@ -21,7 +21,7 @@ module.exports = {
   nom: 'YouTube Shorts',
   texte: '{role} Nouveau Short : {titre}\n{lien}',
   variables: ['titre', 'lien', 'role'],
-  exemple: { titre: 'Titre du Short', lien: 'https://www.youtube.com/shorts/…' },
+  exemple: () => ({ titre: 'Titre du Short', lien: 'https://www.youtube.com/shorts/…' }),
   compte: {
     label: 'Chaîne YouTube',
     exemple: 'UC…',

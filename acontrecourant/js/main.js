@@ -119,7 +119,7 @@ const depot = (q) => {
     liste.replaceChildren(...[...etat.fichiers.map((f, i) => ['f', i, f.name, taille(f.size)]), ...etat.liens.map((l, i) => ['l', i, l, 'lien'])].map(([t, i, nom, info]) => {
       const retirer = el('button', { type: 'button', className: 'retirer', innerHTML: CROIX });
       retirer.setAttribute('aria-label', `Retirer ${nom}`);
-      retirer.addEventListener('click', () => { (t === 'f' ? etat.fichiers : etat.liens).splice(i, 1); afficher(); changement(); (liste.querySelector('.retirer') || input).focus(); });
+      retirer.addEventListener('click', () => { (t === 'f' ? etat.fichiers : etat.liens).splice(i, 1); effacerErreur(boiteDe(q)); afficher(); changement(); (liste.querySelector('.retirer') || input).focus(); });
       return el('li', {}, el('span', { className: 'nom', textContent: nom }), el('small', { textContent: info }), retirer);
     }));
   };
@@ -359,7 +359,7 @@ const poster = async (chemin, corps) => {
   const res = await fetch(chemin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
   if (res.ok) return res.json();
   const err = new Error(res.status);
-  if ([400, 429, 503].includes(res.status)) err.explication = (await res.json().catch(() => ({}))).error;
+  if ([400, 429, 503].includes(res.status)) { const d = await res.json().catch(() => ({})); err.explication = d.error; err.refus = d.refus; }
   throw err;
 };
 const televerser = async (file) => {
@@ -409,6 +409,9 @@ form.addEventListener('submit', async (e) => {
     await partir(titreQ ? String(answers[titreQ.id] || '') : '');
   } catch (err) {
     etat.textContent = err.explication || 'L’envoi n’a pas abouti. Vérifie ta connexion et réessaie : tes réponses sont toujours là.';
+    // le serveur dit quelles questions bloquent
+    const boites = questions.flatMap((q) => { const r = err.refus?.find((x) => x.id === q.id); return r ? [signaler(q, r.message)] : []; });
+    boites[0]?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' });
   }
   bouton.disabled = false;
   bouton.querySelectorAll('span').forEach((s, k) => s.classList.toggle('on', k === 0));

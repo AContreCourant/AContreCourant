@@ -55,6 +55,17 @@ const lireInterdits = async () => {
   return Array.isArray(ligne?.value) ? ligne.value : [];
 };
 
+// dit quelle question bloque et pourquoi, jamais quel mot
+const refuser = async (q, answers, interdits) => {
+  const textes = textesLibres([q], answers);
+  if (contientInterdit(textes, interdits)) return { id: q.id, message: 'Cette réponse contient un terme qui n’est pas accepté ici. Reformule-la.' };
+  // l'e-mail n'est pas un lien, et les fichiers déjà envoyés sont chez nous
+  if (q.type === 'email') return null;
+  const chezNous = `${process.env.SUPABASE_URL}/`;
+  const liens = q.type === 'file' ? (answers[q.id] || []).filter((v) => !v.startsWith(chezNous)) : textes;
+  return (await contientSiteAdulte(liens)) ? { id: q.id, message: 'Un lien mène vers un site qui n’est pas accepté ici. Retire-le.' } : null;
+};
+
 const prevenir = async (answers, avis) => {
   const { RESEND_API_KEY, NOTIFY_EMAIL } = process.env;
   if (!RESEND_API_KEY || !NOTIFY_EMAIL) return;
@@ -101,11 +112,8 @@ module.exports = async (req, res) => {
 
   // liste illisible : l'avis passe quand même, il sera relu avant toute publication
   const interdits = await lireInterdits().catch((e) => { console.error('Mots interdits :', e.message); return []; });
-  if (contientInterdit(textesLibres(qs, answers), interdits)) return res.status(400).json({ error: 'Ton avis ne peut pas être envoyé en l’état. Reformule tes réponses et réessaie : elles sont toujours là.' });
-  // l'e-mail n'est pas un lien, et les fichiers déjà envoyés sont chez nous
-  const chezNous = `${process.env.SUPABASE_URL}/`;
-  const aVoir = qs.filter((q) => q.type !== 'email').flatMap((q) => (q.type === 'file' ? answers[q.id] || [] : textesLibres([q], answers))).filter((v) => !v.startsWith(chezNous));
-  if (await contientSiteAdulte(aVoir)) return res.status(400).json({ error: 'Un de tes liens mène vers un site qui n’est pas accepté ici. Retire-le et réessaie : tes réponses sont toujours là.' });
+  const refus = (await Promise.all(qs.map((q) => refuser(q, answers, interdits)))).filter(Boolean);
+  if (refus.length) return res.status(400).json({ error: 'Ton avis ne peut pas être envoyé en l’état. Corrige ce qui est signalé en rouge et réessaie : tes réponses sont toujours là.', refus });
   if (essai) return res.json({ ok: true });
 
   const r = await rest('submissions', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ answers }) });

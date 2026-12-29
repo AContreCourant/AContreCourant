@@ -65,4 +65,6 @@ Un avis se supprime depuis « Une par une », en deux clics : ses fichiers parte
 
 Une option nommée « Autre » dans une question à choix ouvre un champ libre ; ce qui y est tapé remplace « Autre » dans la réponse. Dans le résumé, on choisit quelle question sert de titre et de thématique : c'est ce qui donne l'objet des e-mails.
 
+Les mots interdits se règlent dans Contenu : un avis qui en contient un est refusé par `api/submit.js`.
+
 Sans domaine vérifié chez Resend, les e-mails ne partent que vers l'adresse du compte Resend : `NOTIFY_EMAIL` doit être celle-là.

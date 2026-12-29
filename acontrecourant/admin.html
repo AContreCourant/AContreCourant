@@ -148,6 +148,15 @@
         </fieldset>
         <div class="btn-row"><button type="button" id="save-content-btn" class="btn">Enregistrer le contenu</button></div>
       </div>
+      <div class="admin-card">
+        <h2>Filtre des avis</h2>
+        <div class="field">
+          <label class="field-label" for="m-mots">Mots interdits</label>
+          <textarea class="input" id="m-mots" autocomplete="off" spellcheck="false"></textarea>
+          <p class="field-help">Un mot ou une expression par ligne. Un avis qui en contient un est refusé, sans dire lequel. Majuscules et accents ne comptent pas, seuls les mots entiers sont cherchés.</p>
+        </div>
+        <div class="btn-row"><button type="button" class="btn" id="save-mots-btn">Enregistrer les mots interdits</button></div>
+      </div>
     </section>
 
     <section class="vue" data-vue="questions" hidden>

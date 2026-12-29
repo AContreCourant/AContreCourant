@@ -123,6 +123,20 @@ const discord = async (req, res, { action }) => {
   res.json({ ok: true });
 };
 
+// mots interdits dans les avis : gardés dans reglages, jamais dans site_content que tout le monde peut lire
+const mots = async (req, res) => {
+  if (req.method === 'GET') {
+    const r = await rest('reglages?select=value&key=eq.mots_interdits');
+    if (!r.ok) return relayer(res, r);
+    const [ligne] = await r.json();
+    return res.json({ mots: ligne?.value || [] });
+  }
+  if (req.method !== 'PUT') return res.status(405).end();
+  const c = corps(req);
+  if (!Array.isArray(c.mots)) return res.status(400).json({ error: 'mots manquant' });
+  relayer(res, await ecrire('mots_interdits', [...new Set(c.mots.map((m) => String(m).trim()).filter(Boolean))]));
+};
+
 // publie un avis dans le forum avis-contre-courant par le webhook, une seule fois
 const texte = (v) => (Array.isArray(v) ? v.join(', ') : typeof v === 'string' ? v.trim() : '');
 const coupe = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
@@ -198,7 +212,7 @@ const publier = async (req, res, { id }) => {
   relayer(res, await rest(`submissions?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ published_at: maintenant(), discord_thread_id: message.channel_id }) }));
 };
 
-const ROUTES = { questions, content: contenu, legal: legales, submissions: avis, logo, publish: publier, discord };
+const ROUTES = { questions, content: contenu, legal: legales, submissions: avis, logo, publish: publier, discord, mots };
 
 module.exports = async (req, res) => {
   if (!pret() || !process.env.SESSION_SECRET) return res.status(500).json({ error: 'Variables Supabase ou SESSION_SECRET manquantes' });

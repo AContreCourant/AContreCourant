@@ -91,6 +91,8 @@ const chargerTout = async () => {
     if ($(`#legal-${p.slug}-content`)) $(`#legal-${p.slug}-content`).value = p.content || '';
   });
   afficherQuestions();
+  const { mots } = await (await api('?resource=mots')).json();
+  $('#m-mots').value = mots.join('\n');
 };
 
 
@@ -102,6 +104,10 @@ $('#save-content-btn').addEventListener('click', async () => {
   for (const [nom, c] of Object.entries(COULEURS)) champs[c.key] = $(`#c-color-${nom}`).value;
   await Promise.all(Object.entries(champs).map(([cle, value]) => enregistrer(`?resource=content&key=${cle}`, { value })));
   dire('Contenu enregistré.');
+});
+$('#save-mots-btn').addEventListener('click', async () => {
+  await enregistrer('?resource=mots', { mots: $('#m-mots').value.split('\n') });
+  dire('Mots interdits enregistrés.');
 });
 $('#save-footer-btn').addEventListener('click', async () => {
   await enregistrer('?resource=content&key=footer_text', { value: $('#c-footer').value });

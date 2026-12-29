@@ -2,6 +2,7 @@
 // les pièces jointes partent du navigateur vers le bucket attachments, avec une adresse donnée par upload.js
 const { rest, pret } = require('./_lib/supabase');
 const { depasse } = require('./_lib/limite');
+const { contientInterdit } = require('./_lib/mots');
 
 const texte = (v) => (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length) ? '—' : Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? 'Oui' : 'Non') : String(v));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,6 +41,19 @@ const controler = (qs, brut) => {
   return propres;
 };
 
+// ce que la personne a tapé elle-même : les champs texte et les « Autre » précisés
+const textesLibres = (qs, answers) => qs.flatMap((q) => {
+  if (LONGUEURS[q.type]) return [answers[q.id]];
+  if (!['select', 'radio', 'checkbox'].includes(q.type)) return [];
+  return [].concat(answers[q.id]).filter((v) => v && !(q.options || []).some((o) => o.value === v));
+});
+const lireInterdits = async () => {
+  const r = await rest('reglages?select=value&key=eq.mots_interdits');
+  if (!r.ok) throw new Error(`reglages ${r.status}`);
+  const [ligne] = await r.json();
+  return Array.isArray(ligne?.value) ? ligne.value : [];
+};
+
 const prevenir = async (answers, avis) => {
   const { RESEND_API_KEY, NOTIFY_EMAIL } = process.env;
   if (!RESEND_API_KEY || !NOTIFY_EMAIL) return;
@@ -71,14 +85,23 @@ module.exports = async (req, res) => {
   const brut = req.body?.answers;
   if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return res.status(400).json({ error: 'answers manquant' });
 
+  // avant d'envoyer ses fichiers, le navigateur fait contrôler les textes : rien n'est enregistré
+  const essai = req.body.verifier === true;
+
   // un compteur en panne ne doit pas faire perdre un avis
-  const trop = await depasse(req, 'submit', 10, 60).catch((e) => { console.error('Envoi :', e.message); return false; });
+  const trop = await depasse(req, essai ? 'verif' : 'submit', essai ? 30 : 10, 60).catch((e) => { console.error('Envoi :', e.message); return false; });
   if (trop) return res.status(429).json({ error: 'Tu as envoyé beaucoup d’avis d’un coup. Réessaie dans une heure : tes réponses sont toujours là.' });
 
   const rq = await rest('questions?select=id,type,options,required&active=eq.true');
   if (!rq.ok) return res.status(502).json({ error: 'Questions illisibles' });
-  const answers = controler(await rq.json(), brut);
+  const qs = (await rq.json()).filter((q) => !essai || q.type !== 'file');
+  const answers = controler(qs, brut);
   if (!answers) return res.status(400).json({ error: 'Une réponse manque ou n’est pas valable. Recharge la page et vérifie : tes textes sont gardés.' });
+
+  // liste illisible : l'avis passe quand même, il sera relu avant toute publication
+  const interdits = await lireInterdits().catch((e) => { console.error('Mots interdits :', e.message); return []; });
+  if (contientInterdit(textesLibres(qs, answers), interdits)) return res.status(400).json({ error: 'Ton avis ne peut pas être envoyé en l’état. Reformule tes réponses et réessaie : elles sont toujours là.' });
+  if (essai) return res.json({ ok: true });
 
   const r = await rest('submissions', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ answers }) });
   if (!r.ok) { console.error('Avis non enregistré :', await r.text()); return res.status(502).json({ error: 'Avis non enregistré' }); }

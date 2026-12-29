@@ -81,7 +81,7 @@ const autre = (q, choisie, source) => {
 };
 
 // redessiner une image la débarrasse de ses métadonnées (GPS, appareil, date) ; un format absent d'ici ressort en JPEG
-const SORTIES = { 'image/png': 'image/png', 'image/gif': 'image/png', 'image/svg+xml': 'image/png', 'image/webp': 'image/webp', 'image/avif': 'image/webp' };
+const SORTIES = { 'image/png': 'image/png', 'image/svg+xml': 'image/png', 'image/webp': 'image/webp', 'image/avif': 'image/webp' };
 // Windows ne donne pas toujours de type aux photos HEIC
 const estImage = (f) => f.type.startsWith('image/') || /\.hei[cf]$/i.test(f.name);
 const nettoyer = async (f) => {
@@ -92,6 +92,8 @@ const nettoyer = async (f) => {
     const toile = el('canvas', { width: img.naturalWidth, height: img.naturalHeight });
     toile.getContext('2d').drawImage(img, 0, 0);
     if (await estNu(toile)) return { nue: true };
+    // un GIF redessiné perdrait son animation : il part tel quel (un autre format renommé en .gif, non)
+    if (f.type === 'image/gif' && (await f.slice(0, 4).text()) === 'GIF8') return f;
     const blob = await new Promise((ok) => toile.toBlob(ok, SORTIES[f.type] || 'image/jpeg', .9));
     return blob && new File([blob], f.name, { type: blob.type });
   } catch (e) { return null; } finally { URL.revokeObjectURL(adresse); }

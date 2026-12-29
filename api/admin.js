@@ -77,19 +77,25 @@ const logo = async (req, res) => {
 
 // réglages Discord : enregistrés dans la table privée reglages, les variables Vercel servent de secours
 const WEBHOOK = /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
+// ajoute https:// s'il manque ; renvoie '' si ce n'est pas une adresse
+const adresse = (v) => {
+  const t = String(v || '').trim();
+  if (!t || /\s/.test(t) || t.length > 200) return '';
+  try { const u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`); return u.hostname.includes('.') ? u.href.replace(/\/$/, '') : ''; } catch (e) { return ''; }
+};
 const lireReglages = async () => {
   const r = await rest('reglages?select=key,value');
   const map = Object.fromEntries((r.ok ? await r.json() : []).map((x) => [x.key, x.value]));
   let tags = map.forum_tags;
   if (!tags || !Object.keys(tags).length) { try { tags = JSON.parse(process.env.FORUM_TAGS || '{}'); } catch (e) { tags = {}; } }
-  return { webhook: map.forum_webhook || process.env.DISCORD_WEBHOOK_FORUM || '', tags };
+  return { webhook: map.forum_webhook || process.env.DISCORD_WEBHOOK_FORUM || '', tags, site: map.site_url || '' };
 };
 const ecrire = (key, value) => rest('reglages?on_conflict=key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ key, value, updated_at: maintenant() }) });
 
 const discord = async (req, res, { action }) => {
-  const { webhook, tags } = await lireReglages();
+  const { webhook, tags, site } = await lireReglages();
   // l'adresse du webhook ne repart jamais vers le navigateur
-  if (req.method === 'GET') return res.json({ webhook: !!webhook, tags });
+  if (req.method === 'GET') return res.json({ webhook: !!webhook, tags, site });
   if (req.method === 'POST' && action === 'verifier') {
     if (!webhook) return res.status(400).json({ error: 'Aucun webhook enregistré' });
     const r = await fetch(webhook);
@@ -99,6 +105,7 @@ const discord = async (req, res, { action }) => {
   }
   if (req.method !== 'PUT') return res.status(405).end();
   const c = corps(req);
+  if (c.site && !adresse(c.site)) return res.status(400).json({ error: 'Adresse du site invalide' });
   if (c.webhook) {
     if (!WEBHOOK.test(c.webhook.trim())) return res.status(400).json({ error: 'Adresse de webhook invalide' });
     const r = await ecrire('forum_webhook', c.webhook.trim());
@@ -107,6 +114,10 @@ const discord = async (req, res, { action }) => {
   if (c.tags && typeof c.tags === 'object') {
     const propres = Object.fromEntries(Object.entries(c.tags).filter(([, v]) => /^\d+$/.test(String(v).trim())).map(([k, v]) => [k, String(v).trim()]));
     const r = await ecrire('forum_tags', propres);
+    if (!r.ok) return relayer(res, r);
+  }
+  if (typeof c.site === 'string') {
+    const r = await ecrire('site_url', adresse(c.site));
     if (!r.ok) return relayer(res, r);
   }
   res.json({ ok: true });
@@ -138,7 +149,7 @@ const sansNumero = (l) => l.replace(/^\s*\d+\s*(bis)?\s*[.)]\s*/i, '').trim();
 const publier = async (req, res, { id }) => {
   if (req.method !== 'POST') return res.status(405).end();
   if (!id) return res.status(400).json({ error: 'id manquant' });
-  const { webhook, tags } = await lireReglages();
+  const { webhook, tags, site } = await lireReglages();
   if (!webhook) return res.status(500).json({ error: 'Aucun webhook Discord enregistré' });
 
   const [rs, rq] = await Promise.all([
@@ -160,7 +171,8 @@ const publier = async (req, res, { id }) => {
   // seulement les réponses écrites cochées « Dans le post Discord » : ni l'e-mail, ni les fichiers, ni les cases
   const blocs = qs.filter((q) => ![titreQ, licenceQ, supportQ].includes(q) && ['short_text', 'long_text'].includes(q.type) && q.in_post !== false && texte(a[q.id]))
     .map((q) => `↠ **${sansNumero(q.label)}**\n${aLaLigne('       ➥ ', sansMarkdown(texte(a[q.id])))}`);
-  const fin = `\n\n${aLaLigne('━ ', 'Toi aussi, envoie ton avis : https://lanfey.fr/acontrecourant')}\n${PARCHEMIN}`;
+  const lien = site || adresse(process.env.SITE_URL);
+  const fin = lien ? `\n\n${aLaLigne('━ ', `Toi aussi, envoie ton avis : ${lien}`)}\n${PARCHEMIN}` : `\n${PARCHEMIN}`;
   // les étoiles entre les questions sautent si le post dépasse les 2 000 caractères de Discord
   const corpsAvec = (sep) => blocs.join(sep);
   const place = 2000 - PARCHEMIN.length - 1 - fin.length;
@@ -173,7 +185,7 @@ const publier = async (req, res, { id }) => {
   const supports = [].concat(a[supportQ?.id] || []);
   const choisis = [licence ? parNom[cle(licence)] || parNom.autre : null, ...supports.map((s) => parNom[cle(s)])];
   const appliques = [...new Set(choisis.filter(Boolean))].slice(0, 5);
-  // flags 4 plus bas : pas d'aperçu du lien lanfey.fr sous le post
+  // flags 4 plus bas : pas d'aperçu du lien du site sous le post
 
   const envoi = await fetch(`${webhook}?wait=true`, {
     method: 'POST',

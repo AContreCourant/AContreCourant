@@ -294,8 +294,9 @@ const detail = (s) => {
 
 // réglages Discord : le webhook part au serveur et n'en revient jamais
 const chargerDiscord = async () => {
-  const { webhook, tags } = await (await api('?resource=discord')).json();
+  const { webhook, tags, site } = await (await api('?resource=discord')).json();
   $('#d-webhook').value = '';
+  $('#d-site').value = site;
   $('#d-webhook').placeholder = webhook ? 'Enregistrée : colle une nouvelle adresse pour la changer' : 'https://discord.com/api/webhooks/…';
   $('#d-webhook-etat').textContent = webhook ? 'Une adresse est enregistrée. Gardée sur le serveur, jamais visible côté site public.' : 'Aucune adresse enregistrée : le bouton Publier ne marchera pas.';
   const licence = questions.find((q) => q.is_email_category), support = questions.find((q) => q.is_support);
@@ -315,7 +316,7 @@ const chargerDiscord = async () => {
 };
 $('#save-discord-btn').addEventListener('click', async () => {
   const tags = Object.fromEntries($$('#d-tags [data-licence]').map((c) => [c.dataset.licence, c.value.trim()]).filter(([, v]) => v));
-  await enregistrer('?resource=discord', { webhook: $('#d-webhook').value.trim(), tags });
+  await enregistrer('?resource=discord', { webhook: $('#d-webhook').value.trim(), tags, site: $('#d-site').value.trim() });
   dire('Réglages Discord enregistrés.');
   chargerDiscord();
 });

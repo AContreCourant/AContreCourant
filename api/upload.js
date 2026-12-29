@@ -5,13 +5,13 @@ const { depasse } = require('./_lib/limite');
 
 const MAX = 50 * 1024 * 1024;
 // l'extension vient du type, jamais du nom du fichier, qui peut trahir son auteur ; type inconnu : pas d'extension
-const EXTENSIONS = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp', 'image/avif': '.avif', 'image/heic': '.heic', 'image/heif': '.heif', 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov' };
+const EXTENSIONS = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp', 'image/avif': '.avif', 'image/heic': '.heic', 'image/heif': '.heif' };
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).end();
   if (!pret()) return res.status(500).json({ error: 'SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY manquant' });
   const { type, taille } = req.body || {};
-  if (!/^(image|video)\//.test(type)) return res.status(400).json({ error: 'Seules les images et les vidéos sont acceptées.' });
+  if (!/^image\//.test(type)) return res.status(400).json({ error: 'Seules les images sont acceptées. Pour une vidéo, colle plutôt un lien.' });
   if (!(taille > 0 && taille <= MAX)) return res.status(400).json({ error: 'Chaque fichier doit faire moins de 50 Mo.' });
   try {
     if (await depasse(req, 'upload', 40, 60)) return res.status(429).json({ error: 'Trop de fichiers envoyés. Réessaie dans une heure.' });

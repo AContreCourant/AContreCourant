@@ -102,9 +102,9 @@ const nettoyer = async (f) => {
 const depot = (q) => {
   const etat = { fichiers: [], liens: [], lots: 0, travail: Promise.resolve() };
   pieces.set(q.id, etat);
-  const input = el('input', { type: 'file', id: `q-${q.id}`, multiple: true, accept: 'image/*,video/*' });
+  const input = el('input', { type: 'file', id: `q-${q.id}`, multiple: true, accept: 'image/*' });
   decrit(input, q);
-  const INFO = 'Images, captures, vidéos : 50 Mo par fichier';
+  const INFO = 'Images et captures : 50 Mo par fichier';
   const info = el('span', { textContent: INFO });
   info.setAttribute('role', 'status');
   const zone = el('label', { className: 'depot-zone', htmlFor: input.id }, el('strong', { textContent: 'Glisse tes fichiers ici, ou clique pour choisir' }), info);
@@ -129,10 +129,11 @@ const depot = (q) => {
     let refus = '';
     effacerErreur(boiteDe(q));
     for (const f of files) {
-      if (!estImage(f) && !f.type.startsWith('video/')) { refus = `« ${f.name} » n’est ni une image ni une vidéo.`; continue; }
+      if (f.type.startsWith('video/')) { refus = `« ${f.name} » est une vidéo : elles ne sont pas acceptées. Colle plutôt un lien.`; continue; }
+      if (!estImage(f)) { refus = `« ${f.name} » n’est pas une image.`; continue; }
       if (!f.size || f.size > POIDS) { refus = `« ${f.name} » est vide ou dépasse 50 Mo.`; continue; }
       if (plein()) { refus = `${PIECES} fichiers et liens au maximum.`; break; }
-      const pret = estImage(f) ? await nettoyer(f) : f;
+      const pret = await nettoyer(f);
       // « Tout effacer » a été cliqué entre-temps
       if (etat.fichiers !== cible) return;
       if (pret?.nue) refus = `« ${f.name} » ressemble à une image de nudité : elle n’est pas acceptée ici.`;

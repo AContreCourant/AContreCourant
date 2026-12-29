@@ -1,6 +1,6 @@
 # À Contre-Courant
 
-Le formulaire où l'on envoie, anonymement, un avis qui va à contre-courant. Textes, questions, couleurs et pages légales se changent depuis `/acontrecourant/admin`, sans toucher au code. Le site tourne sur Vercel, les avis et les pièces jointes vivent dans Supabase.
+Un formulaire pour envoyer un avis anonyme qui va à contre-courant. Textes, questions, couleurs et pages légales se changent depuis `/acontrecourant/admin`, sans toucher au code. Le site tourne sur Vercel, les avis et les pièces jointes sont dans Supabase.
 
 ## Les fichiers
 
@@ -26,12 +26,12 @@ acontrecourant/                le site, servi sous /acontrecourant (la racine y 
   js/apply-colors.js           applique les deux couleurs choisies dans l'admin
   js/config.js                 URL et clé publique Supabase
 
-api/submit.js       contrôle un avis, l'enregistre et prévient par e-mail
-api/upload.js       donne l'adresse d'envoi d'une pièce jointe
+api/submit.js       contrôle un avis (réponses, mots interdits, liens), l'enregistre et prévient par e-mail
+api/upload.js       donne l'adresse d'envoi d'une image
 api/login.js        vérifie le mot de passe de l'admin, rend un jeton valable 12 h
 api/admin.js        tout ce que fait l'admin (questions, contenu, logo, pages légales, avis, Discord)
 api/keepalive.js    réveil quotidien de Supabase, lancé par Vercel
-api/_lib/           le code partagé (les fichiers en _ ne deviennent pas des routes)
+api/_lib/           le code partagé (les fichiers en _ ne deviennent pas des routes) : session, compteurs, mots interdits, liens
 
 vercel.json         adresses propres, redirection vers /acontrecourant, tâche quotidienne
 supabase/           migrations à lancer une fois dans le SQL Editor (la 12 avant la mise en ligne, la 13 après)
@@ -54,18 +54,29 @@ supabase/           migrations à lancer une fois dans le SQL Editor (la 12 avan
 ## Côté visiteur
 
 - Les réponses sont gardées sur l'appareil tant que l'avis n'est pas envoyé (pas les fichiers).
-- L'anneau en bas à droite montre ce qui reste à remplir et emmène à la prochaine question obligatoire.
-- Après l'envoi, l'avis part dans une enveloppe. « Rejoindre le Galion » n'apparaît que si un lien Discord est rempli dans l'admin.
-- Les animations suivent `prefers-reduced-motion`, se calment toutes seules si l'appareil rame, et le pied de page permet de les couper.
+- L'anneau en bas à droite montre combien de questions obligatoires il reste et emmène à la suivante.
+- Seules les images sont acceptées, 50 Mo chacune. Le navigateur les redessine pour retirer les métadonnées (GPS, appareil, date), sauf les GIF, envoyés tels quels pour rester animés. Pour une vidéo, il faut coller un lien.
+- Les nudes sont refusées avant l'envoi. L'image est analysée sur l'appareil ; si l'outil ne charge pas, elle passe.
+- Les textes et les liens sont vérifiés avant l'envoi des fichiers. Les questions qui bloquent passent en rouge, sans dire quel mot est en cause.
+- Après l'envoi, l'avis part dans une bouteille à la mer. « Rejoindre le Galion » n'apparaît que si un lien Discord est rempli dans l'admin.
+- Les animations suivent `prefers-reduced-motion`, passent en Doux si l'appareil rame, et se coupent dans le pied de page.
 
 ## Côté admin
 
-Le menu de gauche mène au résumé, aux avis un par un (flèches du clavier pour passer de l'un à l'autre), à la recherche, puis à l'édition du contenu, des questions, des pages légales et du pied de page.
+Dans le menu de gauche : le résumé, les avis un par un (flèches du clavier pour passer de l'un à l'autre) et la recherche, puis l'édition du contenu, des questions, des pages légales, du pied de page et des réglages Discord.
 
-Un avis se supprime depuis « Une par une », en deux clics : ses fichiers partent avec lui, son post Discord reste.
+Un avis se supprime depuis « Une par une », en deux clics : ses fichiers sont supprimés avec, son post Discord reste.
 
-Une option nommée « Autre » dans une question à choix ouvre un champ libre ; ce qui y est tapé remplace « Autre » dans la réponse. Dans le résumé, on choisit quelle question sert de titre et de thématique : c'est ce qui donne l'objet des e-mails.
+Une option nommée « Autre » dans une question à choix ouvre un champ libre ; ce qui y est tapé remplace « Autre » dans la réponse.
 
-Les mots interdits se règlent dans Contenu : un avis qui en contient un est refusé par `api/submit.js`. Un lien vers un site adulte aussi : seul le nom du site est envoyé au filtre familial de Cloudflare.
+Les questions qui servent de titre, de licence et de support se choisissent dans Résumé. Le titre et la licence donnent l'objet des e-mails et le titre du post, la licence et le support donnent les tags du forum.
+
+Les couleurs se règlent dans Contenu : « Couleur de marque » pour les boutons et les liens, « Teinte des fonds » pour le reste.
+
+L'adresse affichée en bas des posts du forum se règle dans Discord. Si le champ est vide, `SITE_URL` sert de secours ; sans les deux, le post n'a pas de lien.
+
+Les mots interdits se règlent dans Contenu, un par ligne. Seuls les mots entiers comptent, sans tenir compte des majuscules ni des accents. `api/submit.js` refuse l'avis s'il en trouve un.
+
+Les liens vers des sites adultes sont refusés aussi, avec le filtre familial de Cloudflare, qui ne reçoit que le nom du site. Si la liste ou le filtre est en panne, l'avis passe : relis toujours avant de publier.
 
 Sans domaine vérifié chez Resend, les e-mails ne partent que vers l'adresse du compte Resend : `NOTIFY_EMAIL` doit être celle-là.

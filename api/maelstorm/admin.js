@@ -216,7 +216,7 @@ module.exports = async (req, res) => {
     if (!action) return res.status(405).end();
     res.json({ ok: true, ...(await action(corps(req), req)) });
   } catch (e) {
-    if (!e.clair) console.error('Admin maëlstorm :', e.message);
+    if (!e.clair) console.error('Admin Maelström :', e.message);
     // un envoi demandé à la main ne sera pas retenté tout seul
     const message = e.expire ? 'Pas de réponse à temps. Regarde dans les derniers envois avant de recommencer.' : e.clair ? e.message.replace('Rien à faire, le bot réessaie tout seul.', 'Réessaie dans quelques minutes.') : 'Ça n’a pas marché. Réessaie dans un instant.';
     res.status(e.clair ? 400 : 500).json({ error: message });

@@ -1,4 +1,4 @@
-/* admin.css — le menu commun et la page maëlstorm, chargé après acc-admin.css */
+/* admin.css — le menu commun et la page Maelström, chargé après acc-admin.css */
 
 .menu-admin .menu-site { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--recessed); box-shadow: var(--shadow-recessed); }
 .menu-site a { flex: 1 1 auto; display: grid; place-items: center; min-block-size: 44px; padding: 0 6px; border-radius: 8px; color: var(--gray-11); font-size: var(--step-n1); font-weight: 600; text-decoration: none; transition: background-color var(--dur-1) ease; }

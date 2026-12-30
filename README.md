@@ -6,7 +6,7 @@ Le site de Lanfey, en trois parties :
 | --- | --- | --- |
 | Accueil | `/` | plus tard ; en attendant, `/` redirige vers `/acontrecourant` |
 | À Contre-Courant, un formulaire pour envoyer un avis anonyme | `/acontrecourant` | `/admin/acontrecourant` |
-| maëlstorm, un bot qui annonce les Shorts YouTube et les lives Twitch sur Discord | aucune page publique | `/admin/maelstorm` |
+| Maelström, un bot qui annonce les Shorts YouTube et les lives Twitch sur Discord | aucune page publique | `/admin/maelstorm` |
 
 Un seul mot de passe et une seule connexion, sur `/admin`. L'ancienne adresse `/acontrecourant/admin` redirige. Tout se règle dans l'admin, sans toucher au code. Le site tourne sur Vercel, les données sont dans Supabase.
 
@@ -37,7 +37,7 @@ admin/                         l'admin de tout le site, protégé par mot de pas
   index.html                   /admin : la connexion, puis le menu
   acontrecourant.html          /admin/acontrecourant (son JS et son CSS sont dans acontrecourant/)
   maelstorm.html               /admin/maelstorm
-  css/admin.css                le menu commun et la page maëlstorm
+  css/admin.css                le menu commun et la page Maelström
   js/commun.js                 session, appels à l'API, icônes
   maelstorm/connexion.html     retour de TikTok après l'autorisation
   js/accueil.js, js/maelstorm.js, js/connexion.js
@@ -50,7 +50,7 @@ api/keepalive.js    réveil quotidien de Supabase, lancé par Vercel
 api/_lib/           le code partagé (les fichiers en _ ne deviennent pas des routes) : session, compteurs, mots interdits, liens
 
 api/maelstorm/passage.js       cherche les nouveautés et les poste, appelée par cron-job.org
-api/maelstorm/admin.js         tout ce que fait la page maëlstorm
+api/maelstorm/admin.js         tout ce que fait la page Maelström
 api/maelstorm/_lib/            une plateforme par fichier (youtube.js, twitch.js, tiktok.js), Discord, réglages, envois,
                                comptes.js (jetons) et liens.js (retrouve la même vidéo ailleurs)
 
@@ -66,9 +66,9 @@ supabase/           migrations à lancer une fois dans le SQL Editor (la 12, la 
 | `SUPABASE_SERVICE_ROLE_KEY` | clé service_role, secrète, jamais dans le code |
 | `ADMIN_PASSWORD` | mot de passe de /admin |
 | `SESSION_SECRET` | longue chaîne au hasard qui signe les sessions |
-| `CRON_SECRET` | longue chaîne au hasard, protège le réveil quotidien et le passage de maëlstorm |
-| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | pour maëlstorm : une application créée sur dev.twitch.tv/console |
-| `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | pour maëlstorm : une application créée sur developers.tiktok.com |
+| `CRON_SECRET` | longue chaîne au hasard, protège le réveil quotidien et le passage de Maelström |
+| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | pour Maelström : une application créée sur dev.twitch.tv/console |
+| `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | pour Maelström : une application créée sur developers.tiktok.com |
 | `RESEND_API_KEY`, `NOTIFY_EMAIL` | facultatives : un e-mail à chaque avis |
 | `DISCORD_WEBHOOK_FORUM` | facultative : adresse du webhook du forum avis-contre-courant, pour le bouton « Publier dans le forum » |
 | `FORUM_TAGS` | avec la précédente : `{"Le Seigneur des Anneaux": "identifiant du tag", …, "Autre": "…"}` |
@@ -104,9 +104,9 @@ Les liens vers des sites adultes sont refusés aussi, avec le filtre familial de
 
 Sans domaine vérifié chez Resend, les e-mails ne partent que vers l'adresse du compte Resend : `NOTIFY_EMAIL` doit être celle-là.
 
-## maëlstorm
+## Maelström
 
-Le webhook, la chaîne, le pseudo, les rôles, les textes et le délai entre deux lives se remplissent dans `/admin/maelstorm`.
+Le webhook, la chaîne, le pseudo, les rôles, les textes et le délai entre deux lives se remplissent dans `/admin/maelstorm`. Les adresses, les fichiers et les tables gardent leur premier nom, `maelstorm`.
 
 - Les Shorts viennent du flux public de la playlist `UUSH…` (l'identifiant de la chaîne, `UC` remplacé par `UUSH`). Elle ne contient ni vidéos longues ni lives, mais YouTube ne la documente pas. Le flux est gardé 15 minutes en cache chez YouTube : un Short peut arriver avec un peu de retard.
 - Au premier passage sur une chaîne ou un pseudo, et tant qu'une plateforme est en pause, tout est enregistré sans être posté.

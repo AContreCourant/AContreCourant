@@ -1,5 +1,5 @@
 -- à passer AVANT la mise en ligne
--- maëlstorm : réglages du bot et mémoire de ce qui est déjà passé.
+-- Maelström : réglages du bot et mémoire de ce qui est déjà passé.
 -- RLS sans aucune règle : seules les fonctions /api, en service_role, y accèdent
 create table if not exists maelstorm_reglages (
   cle text primary key,
